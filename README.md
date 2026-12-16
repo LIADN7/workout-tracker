@@ -9,9 +9,10 @@ A small personal workout tracking web app. It is built incrementally in reviewed
 ## Status
 
 Batch 1 (foundation) is in progress. The development environment, a minimal Hebrew RTL application
-shell, the unit and end-to-end test setup and GitHub Actions CI exist (Sub-Batches 1.1 to 1.3).
-GitHub Pages deployment and the offline shell follow in Sub-Batch 1.4. There is no workout
-functionality yet.
+shell, the unit and end-to-end test setup, GitHub Actions CI, the GitHub Pages deployment workflow
+and an offline application-shell service worker exist (Sub-Batches 1.1 to 1.4). The live deployment
+is verified only after the owner merges the Batch 1 pull request and enables Pages (see
+[docs/deployment.md](docs/deployment.md)). There is no workout functionality yet.
 
 ## Stack
 
@@ -21,6 +22,7 @@ end-to-end tests against the production build.
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md): stack, source layout, layer boundaries, future data direction
+- [docs/deployment.md](docs/deployment.md): Pages deployment, offline shell, repository settings, live checklist
 - [docs/roadmap.md](docs/roadmap.md): batches and current status
 - [docs/security.md](docs/security.md): no-secrets policy, authentication decision, merge policy
 - [AGENTS.md](AGENTS.md): rules for agents and contributors
@@ -83,7 +85,15 @@ when the job fails.
 - Third-party actions are pinned to full commit SHAs (version noted in a comment).
 - Dependabot (`.github/dependabot.yml`) proposes weekly npm and GitHub Actions updates as pull
   requests. Nothing is merged automatically.
-- The workflow does not deploy anything. Deployment is a separate workflow added in Sub-Batch 1.4.
+- The workflow does not deploy anything. `.github/workflows/deploy.yml` is a separate workflow that
+  publishes to GitHub Pages only after CI succeeded for a push to `main`.
+
+## Offline shell
+
+In production builds a small service worker (`src/service-worker/sw.js`, scope `/workout-tracker/`)
+caches the application shell so the app reloads offline after one online visit. It is generated
+with a content-based cache version at build time and does not touch API requests or credentials.
+It is not registered by the dev server. Details: [docs/deployment.md](docs/deployment.md).
 
 ## Base path
 

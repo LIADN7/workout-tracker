@@ -25,8 +25,16 @@ export default tseslint.config(
     },
   },
   {
-    files: ['*.config.{js,ts}'],
+    files: ['*.config.{js,ts}', 'tools/**/*.ts', 'e2e/**/*.ts'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Runs in a ServiceWorkerGlobalScope; SW_CONFIG is prepended by tools/serviceWorkerPlugin.ts.
+    files: ['src/service-worker/sw.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: { ...globals.serviceworker, SW_CONFIG: 'readonly' },
+    },
   },
   // Must stay last: disables stylistic rules that conflict with Prettier.
   prettier,

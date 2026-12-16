@@ -23,12 +23,12 @@ fixed.
 
 ## Batch 1 sub-batches
 
-| Sub-batch | Scope                                                 | Status   |
-| --------- | ----------------------------------------------------- | -------- |
-| 1.1       | Development foundation (tooling, conventions, docs)   | Complete |
-| 1.2       | Architecture, Hebrew RTL application shell, tests     | Complete |
-| 1.3       | CI, quality gates, Dependabot                         | Complete |
-| 1.4       | GitHub Pages deployment and offline application shell | Planned  |
+| Sub-batch | Scope                                                 | Status                                        |
+| --------- | ----------------------------------------------------- | --------------------------------------------- |
+| 1.1       | Development foundation (tooling, conventions, docs)   | Complete                                      |
+| 1.2       | Architecture, Hebrew RTL application shell, tests     | Complete                                      |
+| 1.3       | CI, quality gates, Dependabot                         | Complete                                      |
+| 1.4       | GitHub Pages deployment and offline application shell | Implemented; live deployment not yet verified |
 
 Batch 1 is only fully complete after the central pull request is merged by the owner and the live
 GitHub Pages site (`https://liadn7.github.io/workout-tracker/`) has been verified.

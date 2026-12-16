@@ -22,10 +22,14 @@
 
 - The application is static, served from GitHub Pages, and makes no network calls in Batch 1.
 - No third-party runtime scripts, fonts or images, so there is no third-party code execution surface.
-- The offline service worker (Sub-Batch 1.4) caches only same-origin application-shell files. It must
-  never cache credentials or responses from the GitHub API.
-- CI workflows use least-privilege permissions, contain no secrets and pin third-party actions to
-  commit SHAs (Sub-Batch 1.3).
+- The offline service worker caches only the same-origin application-shell files listed at build
+  time. It ignores cross-origin requests (including `api.github.com`), non-GET requests, requests
+  with an `Authorization` header and anything outside `/workout-tracker/`. Unit and end-to-end tests
+  assert this. Future features must not add runtime caching of data or API responses.
+- All GitHub Pages project sites of one account share an origin, so `localStorage`/IndexedDB names
+  must be clearly prefixed.
+- CI and deployment workflows use least-privilege permissions, contain no secrets and pin
+  third-party actions to commit SHAs. Deployment runs only after CI succeeded on `main`.
 
 ## Dependency hygiene
 

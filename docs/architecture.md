@@ -39,11 +39,13 @@ public/               Static files copied as-is (favicon)
 e2e/                  Playwright end-to-end tests (production build)
 src/
   main.tsx            Imports global styles and mounts the app
-  app/                Application composition: wires features into the shell
+  app/                Application composition: wires features into the shell, registers the worker
   components/         Presentational UI building blocks, no knowledge of workouts or data
+  service-worker/     Offline application-shell worker (plain JS, runs in worker scope)
   styles/             Global CSS
   test/               Test setup shared by unit tests
-docs/                 Architecture, roadmap and security documentation
+tools/                Build-time tooling (Vite plugin that generates dist/sw.js)
+docs/                 Architecture, roadmap, security and deployment documentation
 ```
 
 Unit tests live next to the code they test (`*.test.ts(x)`).
@@ -117,7 +119,8 @@ business logic, no data and no external resources. This is enforced by `src/inde
 - Same checks as `npm run verify`, as separate steps, on `ubuntu-24.04` with Node from `.nvmrc`.
 - `contents: read` permissions, no secrets, actions pinned to commit SHAs, per-ref concurrency
   (superseded runs are cancelled everywhere except `main`), failure diagnostics uploaded as an artifact.
-- Deployment is a separate workflow (Sub-Batch 1.4); CI never deploys.
+- Deployment is a separate workflow (`deploy.yml`, triggered only by a successful CI run for a push
+  to `main`); CI never deploys. See [deployment.md](deployment.md).
 - Dependabot opens weekly PRs for npm and GitHub Actions. TypeScript minor/major and `@types/node`
   major updates are ignored on purpose (see pins above); nothing auto-merges.
 
