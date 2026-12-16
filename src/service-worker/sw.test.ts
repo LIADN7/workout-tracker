@@ -11,6 +11,8 @@ const CONFIG = {
   cacheVersion: 'v1',
   base: BASE,
   precache: [BASE, `${BASE}index.html`, `${BASE}assets/app.js`],
+  mediaVersion: 'm1',
+  media: [`${BASE}exercises/a-1.svg`, `${BASE}exercises/b-1.svg`],
 };
 
 type Handler = (event: unknown) => void;
@@ -44,9 +46,16 @@ function setup() {
   const skipWaiting = vi.fn(() => Promise.resolve());
   const claim = vi.fn(() => Promise.resolve());
   const addAll = vi.fn<(requests: unknown[]) => Promise<void>>(() => Promise.resolve());
+  const add = vi.fn<(request: FakeCacheRequest) => Promise<void>>(() => Promise.resolve());
+  const put = vi.fn<(request: unknown, response: Response) => Promise<void>>(() =>
+    Promise.resolve(),
+  );
+  const cachedEntries: { url: string }[] = [];
   const cacheStore = new Map<string, Response>();
   const caches = {
-    open: vi.fn(() => Promise.resolve({ addAll })),
+    open: vi.fn(() =>
+      Promise.resolve({ addAll, add, put, keys: () => Promise.resolve(cachedEntries) }),
+    ),
     keys: vi.fn(() => Promise.resolve<string[]>([])),
     delete: vi.fn<(name: string) => Promise<boolean>>(() => Promise.resolve(true)),
     match: vi.fn((key: unknown) => Promise.resolve(cacheStore.get(String(key)))),
@@ -70,16 +79,24 @@ function setup() {
     CONFIG,
   );
 
+  const waitUntil = vi.fn();
+
+  const dispatchMessage = async (data: unknown) => {
+    waitUntil.mockClear();
+    handlers['message']?.({ data, waitUntil });
+    await waitUntil.mock.calls[0]?.[0];
+  };
+
   /** Dispatches a fetch event and returns the promise given to respondWith, or undefined. */
   const dispatchFetch = (req: FakeRequest) => {
     const respondWith = vi.fn();
-    handlers['fetch']?.({ request: req, respondWith });
+    handlers['fetch']?.({ request: req, respondWith, waitUntil });
     return respondWith.mock.calls[0]?.[0] as Promise<Response> | undefined;
   };
 
   /** Dispatches a lifecycle event and waits for the promise passed to waitUntil. */
   const dispatchLifecycle = async (type: 'install' | 'activate') => {
-    const waitUntil = vi.fn();
+    waitUntil.mockClear();
     handlers[type]?.({ waitUntil });
     await waitUntil.mock.calls[0]?.[0];
   };
@@ -87,6 +104,10 @@ function setup() {
   return {
     caches,
     addAll,
+    add,
+    put,
+    cachedEntries,
+    dispatchMessage,
     skipWaiting,
     claim,
     fetchMock,
@@ -119,12 +140,16 @@ describe('service worker', () => {
       sw.caches.keys.mockResolvedValue([
         'workout-tracker-shell-v0',
         'workout-tracker-shell-v1',
+        'workout-tracker-media-m0',
+        'workout-tracker-media-m1',
         'some-other-project-cache',
       ]);
       await sw.dispatchLifecycle('activate');
 
-      expect(sw.caches.delete).toHaveBeenCalledTimes(1);
-      expect(sw.caches.delete).toHaveBeenCalledWith('workout-tracker-shell-v0');
+      expect(sw.caches.delete.mock.calls.map(([name]) => name)).toEqual([
+        'workout-tracker-shell-v0',
+        'workout-tracker-media-m0',
+      ]);
       expect(sw.claim).toHaveBeenCalled();
     });
   });
@@ -187,6 +212,48 @@ describe('service worker', () => {
       sw.caches.match.mockResolvedValueOnce(undefined);
       sw.fetchMock.mockResolvedValue(network);
       expect(await sw.dispatchFetch(asset())).toBe(network);
+    });
+  });
+
+  describe('exercise illustrations', () => {
+    const picture = () => request(`${ORIGIN}${BASE}exercises/a-1.svg`);
+
+    it('are not part of the shell installation', async () => {
+      await sw.dispatchLifecycle('install');
+      expect(sw.add).not.toHaveBeenCalled();
+      const requests = sw.addAll.mock.calls[0]?.[0] as FakeCacheRequest[];
+      expect(requests.some((r) => r.url.includes('/exercises/'))).toBe(false);
+    });
+
+    it('downloads only the missing ones on request and tolerates failures', async () => {
+      sw.cachedEntries.push({ url: `${ORIGIN}${BASE}exercises/a-1.svg` });
+      sw.add.mockRejectedValue(new TypeError('offline'));
+      await sw.dispatchMessage({ type: 'cache-exercise-images' });
+      expect(sw.caches.open).toHaveBeenCalledWith('workout-tracker-media-m1');
+      expect(sw.add.mock.calls.map(([r]) => r.url)).toEqual([`${BASE}exercises/b-1.svg`]);
+    });
+
+    it('ignores unrelated messages', async () => {
+      await sw.dispatchMessage({ type: 'something-else' });
+      expect(sw.caches.open).not.toHaveBeenCalled();
+    });
+
+    it('are served from the cache, or fetched once and stored', async () => {
+      const cached = new Response('cached');
+      sw.caches.match.mockResolvedValueOnce(cached);
+      expect(await sw.dispatchFetch(picture())).toBe(cached);
+      expect(sw.fetchMock).not.toHaveBeenCalled();
+
+      sw.fetchMock.mockResolvedValue(new Response('network'));
+      const response = await sw.dispatchFetch(picture());
+      expect(await response?.text()).toBe('network');
+      await vi.waitFor(() => expect(sw.put).toHaveBeenCalledTimes(1));
+    });
+
+    it('does not store error responses', async () => {
+      sw.fetchMock.mockResolvedValue(new Response('missing', { status: 404 }));
+      expect((await sw.dispatchFetch(picture()))?.status).toBe(404);
+      expect(sw.put).not.toHaveBeenCalled();
     });
   });
 });

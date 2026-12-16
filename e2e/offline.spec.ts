@@ -1,30 +1,37 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { BASE_PATH } from './support/page.ts';
 import { startStaticServer, type StaticServer } from './support/staticServer.ts';
 
-const BASE_PATH = '/workout-tracker/';
 const DIST = resolve('dist');
 const CACHE_PREFIX = 'workout-tracker-shell-';
+const MEDIA_CACHE_PREFIX = 'workout-tracker-media-';
 
 /** Waits until the service worker is active and controlling the page. */
 async function waitForControl(page: Page) {
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 }
 
-const cacheNames = (page: Page) => page.evaluate(() => caches.keys());
+/** Names of the caches with the given prefix; an empty prefix returns all of them. */
+const cacheNames = (page: Page, prefix = CACHE_PREFIX) =>
+  page.evaluate(
+    async (start) => (await caches.keys()).filter((name) => name.startsWith(start)),
+    prefix,
+  );
 
-/** URLs of every entry in every Cache Storage cache. */
-const cachedUrls = (page: Page) =>
-  page.evaluate(async () => {
+/** URLs of every entry in the caches with the given prefix. */
+const cachedUrls = (page: Page, prefix = '') =>
+  page.evaluate(async (start) => {
     const urls: string[] = [];
     for (const name of await caches.keys()) {
+      if (!name.startsWith(start)) continue;
       const cache = await caches.open(name);
       urls.push(...(await cache.keys()).map((request) => request.url));
     }
     return urls;
-  });
+  }, prefix);
 
 /** Console errors and uncaught exceptions only: failed requests are asserted separately. */
 function trackErrors(page: Page) {
@@ -69,7 +76,7 @@ test.describe('offline application shell', () => {
     await page.goto(server.url());
     await waitForControl(page);
 
-    const urls = await cachedUrls(page);
+    const urls = await cachedUrls(page, CACHE_PREFIX);
     expect(urls).toContain(server.url());
     expect(urls).toContain(server.url('index.html'));
     expect(urls).toContain(server.url('favicon.svg'));
@@ -79,6 +86,29 @@ test.describe('offline application shell', () => {
       expect(url.startsWith(server.url()), `unexpected cache entry: ${url}`).toBe(true);
     }
     expect(urls).not.toContain(server.url('sw.js'));
+    expect(urls.filter((url) => url.includes('/exercises/'))).toEqual([]);
+  });
+
+  test('downloads every exercise illustration in the background and shows it offline', async ({
+    page,
+  }) => {
+    const files = await readdir(join(DIST, 'exercises'));
+    expect(files.length).toBeGreaterThan(0);
+    await page.goto(server.url());
+    await waitForControl(page);
+    await expect
+      .poll(async () => (await cachedUrls(page, MEDIA_CACHE_PREFIX)).sort())
+      .toEqual(files.map((file) => server.url(`exercises/${file}`)).sort());
+
+    await server.close();
+    await page.goto(server.url('#/day/a'));
+    await page.getByRole('button', { name: 'התחל אימון' }).click();
+    await page.getByRole('button', { name: 'איך מבצעים' }).first().click();
+    const picture = page.getByRole('img', { name: /לחיצת חזה בישיבה במכונה/ }).first();
+    await expect(picture).toBeVisible();
+    await expect
+      .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBeGreaterThan(0);
   });
 
   test('reloads fully styled and without errors while offline', async ({ page }) => {
@@ -90,12 +120,12 @@ test.describe('offline application shell', () => {
     await page.reload();
 
     await expect(page.getByRole('heading', { level: 1, name: 'מעקב אימונים' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'התשתית מוכנה' })).toBeVisible();
     // A value that only comes from the cached stylesheet proves the CSS asset loaded offline.
     const badgeRadius = await page
-      .locator('.status-badge')
+      .locator('.day-badge')
+      .first()
       .evaluate((element) => getComputedStyle(element).borderRadius);
-    expect(badgeRadius).toBe('999px');
+    expect(badgeRadius).not.toBe('0px');
     expect(errors).toEqual([]);
   });
 

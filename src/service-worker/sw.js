@@ -1,18 +1,27 @@
 // Service worker for the Workout Tracker application shell.
 //
 // Purpose: after one successful online visit, the shell (HTML, JS, CSS, favicon) loads offline.
+// Exercise illustrations are cached separately, so a failed or slow picture download can never
+// block or break the installation of the shell.
 // It does NOT cache workout data, credentials or API responses, and it never touches requests
 // that are cross-origin, outside the app's base path, non-GET or carry an Authorization header.
 //
 // SW_CONFIG is prepended at build time by tools/serviceWorkerPlugin.ts:
-//   { cacheVersion: string, base: string, precache: string[] }
-// The cache name embeds a hash of every shipped file, so each deployment gets a fresh cache and
-// the previous one is deleted on activation.
+//   { cacheVersion: string, base: string, precache: string[], mediaVersion: string, media: string[] }
+// Cache names embed a hash of the files they hold, so a deployment gets a fresh cache exactly when
+// those files changed, and outdated caches are deleted on activation.
 
 const CACHE_PREFIX = 'workout-tracker-shell-';
 const CACHE_NAME = CACHE_PREFIX + SW_CONFIG.cacheVersion;
+const MEDIA_CACHE_PREFIX = 'workout-tracker-media-';
+const MEDIA_CACHE_NAME = MEDIA_CACHE_PREFIX + SW_CONFIG.mediaVersion;
 const SHELL_URL = SW_CONFIG.base + 'index.html';
 const PRECACHED_PATHS = new Set(SW_CONFIG.precache);
+const MEDIA_PATHS = new Set(SW_CONFIG.media);
+
+const isOutdated = (name) =>
+  (name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME) ||
+  (name.startsWith(MEDIA_CACHE_PREFIX) && name !== MEDIA_CACHE_NAME);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -33,14 +42,26 @@ self.addEventListener('activate', (event) => {
       .then((names) =>
         Promise.all(
           // Only delete this app's own old caches; other projects on the same origin are untouched.
-          names
-            .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
-            .map((name) => caches.delete(name)),
+          names.filter(isOutdated).map((name) => caches.delete(name)),
         ),
       )
       .then(() => self.clients.claim()),
   );
 });
+
+// The page asks for this on every load, so an interrupted download is completed on a later visit.
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'cache-exercise-images') event.waitUntil(cacheMissingMedia());
+});
+
+async function cacheMissingMedia() {
+  const cache = await caches.open(MEDIA_CACHE_NAME);
+  const cached = new Set((await cache.keys()).map((request) => new URL(request.url).pathname));
+  const missing = SW_CONFIG.media.filter((path) => !cached.has(path));
+  await Promise.allSettled(
+    missing.map((path) => cache.add(new Request(path, { cache: 'reload' }))),
+  );
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -53,6 +74,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirstShell(request));
   } else if (PRECACHED_PATHS.has(url.pathname)) {
     event.respondWith(cacheFirst(request));
+  } else if (MEDIA_PATHS.has(url.pathname)) {
+    event.respondWith(mediaCacheFirst(event, request));
   }
   // Anything else is left to the browser's default network handling.
 });
@@ -74,4 +97,16 @@ async function networkFirstShell(request) {
 async function cacheFirst(request) {
   const cached = await caches.match(request, { cacheName: CACHE_NAME });
   return cached ?? fetch(request);
+}
+
+// Illustrations have stable names, but their cache name changes whenever any of them changes.
+async function mediaCacheFirst(event, request) {
+  const cached = await caches.match(request, { cacheName: MEDIA_CACHE_NAME });
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) {
+    const copy = response.clone();
+    event.waitUntil(caches.open(MEDIA_CACHE_NAME).then((cache) => cache.put(request, copy)));
+  }
+  return response;
 }

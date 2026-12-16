@@ -1,20 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-const BASE_PATH = '/workout-tracker/';
-
-/** Collects console errors, uncaught page errors and failed or error-status requests. */
-function trackProblems(page: Page) {
-  const problems: string[] = [];
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console error: ${message.text()}`);
-  });
-  page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
-  page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()}`));
-  page.on('response', (response) => {
-    if (response.status() >= 400) problems.push(`HTTP ${response.status()}: ${response.url()}`);
-  });
-  return problems;
-}
+import { expect, test } from '@playwright/test';
+import { BASE_PATH, trackProblems } from './support/page.ts';
 
 test.describe('production build', () => {
   test('loads under the base path without errors', async ({ page }) => {
@@ -22,7 +7,7 @@ test.describe('production build', () => {
     await page.goto(BASE_PATH);
 
     await expect(page.getByRole('heading', { level: 1, name: 'מעקב אימונים' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: 'התשתית מוכנה' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /אימון A/ })).toBeVisible();
     await expect(page).toHaveTitle('מעקב אימונים');
     expect(problems).toEqual([]);
   });
@@ -65,7 +50,7 @@ test.describe('Hebrew and RTL', () => {
 
   test('inline content starts at the right-hand side', async ({ page }) => {
     await page.goto(BASE_PATH);
-    const badge = await page.locator('.status-badge').boundingBox();
+    const badge = await page.locator('.day-badge').first().boundingBox();
     const viewport = page.viewportSize();
     expect(badge).not.toBeNull();
     expect(viewport).not.toBeNull();
