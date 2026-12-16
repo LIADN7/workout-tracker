@@ -9,8 +9,9 @@ A small personal workout tracking web app. It is built incrementally in reviewed
 ## Status
 
 Batch 1 (foundation) is in progress. The development environment, a minimal Hebrew RTL application
-shell and the unit and end-to-end test setup exist (Sub-Batches 1.1 and 1.2). CI and GitHub Pages
-deployment follow in Sub-Batches 1.3 and 1.4. There is no workout functionality yet.
+shell, the unit and end-to-end test setup and GitHub Actions CI exist (Sub-Batches 1.1 to 1.3).
+GitHub Pages deployment and the offline shell follow in Sub-Batch 1.4. There is no workout
+functionality yet.
 
 ## Stack
 
@@ -69,6 +70,20 @@ Use `npm ci` (not `npm install`) for a reproducible install from `package-lock.j
 
 After `npm run build`, run `npm run preview` and open
 <http://localhost:4173/workout-tracker/> to check the production build.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs one job, **Verify**, on pull requests to `main` and on pushes to
+`main` and `batch/**` branches. It runs the same steps as `npm run verify`, one step each, so a
+failure points at the exact check: `npm ci`, format check, ESLint, type check, Vitest, production
+build and Playwright against that build. Playwright reports and traces are uploaded as an artifact
+when the job fails.
+
+- Permissions are `contents: read`; the workflow uses no secrets and never touches the data repository.
+- Third-party actions are pinned to full commit SHAs (version noted in a comment).
+- Dependabot (`.github/dependabot.yml`) proposes weekly npm and GitHub Actions updates as pull
+  requests. Nothing is merged automatically.
+- The workflow does not deploy anything. Deployment is a separate workflow added in Sub-Batch 1.4.
 
 ## Base path
 

@@ -110,6 +110,17 @@ business logic, no data and no external resources. This is enforced by `src/inde
 - `npm run verify` runs every check in order: format, lint, type check, unit tests, build and
   end-to-end tests.
 
+## Continuous integration
+
+- `.github/workflows/ci.yml`: one job named **Verify** (the stable status-check name for future branch
+  protection). Triggers: pull requests to `main`, pushes to `main` and `batch/**`.
+- Same checks as `npm run verify`, as separate steps, on `ubuntu-24.04` with Node from `.nvmrc`.
+- `contents: read` permissions, no secrets, actions pinned to commit SHAs, per-ref concurrency
+  (superseded runs are cancelled everywhere except `main`), failure diagnostics uploaded as an artifact.
+- Deployment is a separate workflow (Sub-Batch 1.4); CI never deploys.
+- Dependabot opens weekly PRs for npm and GitHub Actions. TypeScript minor/major and `@types/node`
+  major updates are ignored on purpose (see pins above); nothing auto-merges.
+
 ## Verified Batch 0 findings
 
 Validated through live tests before Batch 1:

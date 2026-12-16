@@ -27,7 +27,7 @@ fixed.
 | --------- | ----------------------------------------------------- | -------- |
 | 1.1       | Development foundation (tooling, conventions, docs)   | Complete |
 | 1.2       | Architecture, Hebrew RTL application shell, tests     | Complete |
-| 1.3       | CI, quality gates, Dependabot                         | Planned  |
+| 1.3       | CI, quality gates, Dependabot                         | Complete |
 | 1.4       | GitHub Pages deployment and offline application shell | Planned  |
 
 Batch 1 is only fully complete after the central pull request is merged by the owner and the live
