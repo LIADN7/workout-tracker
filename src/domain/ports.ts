@@ -38,8 +38,8 @@ export interface WorkoutStore {
   /** Removes whatever draft is stored, including an unreadable one. */
   discardDraft(): Promise<void>;
   /**
-   * Atomically stores the session and removes its draft. Repeating the call with the same session
-   * id returns the session stored first and changes nothing.
+   * Atomically stores the session, queues it for synchronization and removes its draft. Repeating
+   * the call with the same session id returns the session stored first and changes nothing.
    */
   completeDraft(session: WorkoutSession): Promise<WorkoutSession>;
   listSessions(): Promise<StoredSessions>;

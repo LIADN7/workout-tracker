@@ -26,6 +26,8 @@ type Dependencies = {
   timeZone: () => string;
   /** Asks the browser to keep local data once there is something worth keeping. */
   protectStorage: () => void;
+  /** Called after a completed workout is stored safely. */
+  onCompleted: (sessionId: string) => void;
 };
 
 /**
@@ -130,6 +132,7 @@ export class WorkoutService {
       this.#saved = null;
       this.state.set({ status: 'none' });
       this.deps.history.add(session);
+      this.deps.onCompleted(session.id);
       return session;
     } catch (error) {
       if (error instanceof StaleDraftError) await this.#adoptStoredState();

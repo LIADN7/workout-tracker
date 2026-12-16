@@ -13,7 +13,8 @@ import {
   type ActiveWorkout,
   type WorkoutSession,
 } from '../../domain/session.ts';
-import { requestResult, type LocalDatabase } from './database.ts';
+import type { OutboxEntry } from '../../domain/sync.ts';
+import { requestResult, type LocalDatabase, type StoreName } from './database.ts';
 
 const ACTIVE_SLOT = 'active';
 
@@ -70,13 +71,16 @@ export class IndexedDbWorkoutStore implements WorkoutStore {
   }
 
   completeDraft(session: WorkoutSession): Promise<WorkoutSession> {
-    return this.database.transaction(['drafts', 'sessions'], 'readwrite', async (store) => {
+    const stores: StoreName[] = ['drafts', 'sessions', 'outbox'];
+    return this.database.transaction(stores, 'readwrite', async (store) => {
       const existing = await requestResult<unknown>(store('sessions').get(session.id));
       if (existing !== undefined) return decodeSession(existing);
 
       const draft = identify(await requestResult<unknown>(store('drafts').get(ACTIVE_SLOT)));
       if (draft?.id !== session.id) throw new StaleDraftError();
+      const entry: OutboxEntry = { sessionId: session.id, issue: null };
       await requestResult(store('sessions').add(decodeSession(session)));
+      await requestResult(store('outbox').put(entry));
       await requestResult(store('drafts').delete(ACTIVE_SLOT));
       return session;
     });

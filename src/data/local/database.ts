@@ -4,7 +4,7 @@
  */
 export const DATABASE_NAME = 'workout-tracker';
 
-type Migration = (database: IDBDatabase, transaction: IDBTransaction) => void;
+type Migration = (database: IDBDatabase) => void;
 
 /**
  * Migration `n` upgrades version `n` to `n + 1`. Released migrations are never edited; a schema
@@ -16,9 +16,15 @@ export const migrations: readonly Migration[] = [
     database.createObjectStore('sessions', { keyPath: 'id' });
     database.createObjectStore('preferences', { keyPath: 'key' });
   },
+  (database) => {
+    database.createObjectStore('outbox', { keyPath: 'sessionId' });
+    database.createObjectStore('remoteFiles', { keyPath: 'path' });
+    database.createObjectStore('syncMeta', { keyPath: 'key' });
+  },
 ];
 
-export type StoreName = 'drafts' | 'sessions' | 'preferences';
+export type StoreName =
+  'drafts' | 'sessions' | 'preferences' | 'outbox' | 'remoteFiles' | 'syncMeta';
 
 export function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -40,9 +46,7 @@ function open(name: string, steps: readonly Migration[]): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(name, steps.length);
     request.onupgradeneeded = (event) => {
-      const transaction = request.transaction;
-      if (!transaction) return;
-      for (const migrate of steps.slice(event.oldVersion)) migrate(request.result, transaction);
+      for (const migrate of steps.slice(event.oldVersion)) migrate(request.result);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('IndexedDB could not be opened.'));

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { createServices, type Platform } from '../app/createServices.ts';
 import { LocalDatabase } from '../data/local/database.ts';
 import type { Chime } from '../platform/chime.ts';
+import { FakeGitHub } from './fakeGitHub.ts';
 import { START } from './workouts.ts';
 
 let databases = 0;
@@ -20,9 +21,15 @@ export class FakeChime implements Chime {
   }
 }
 
-/** Real services on an in-memory IndexedDB, with a controllable clock and no sound. */
-export function createTestServices(platform: Partial<Platform> & { databaseName?: string } = {}) {
-  const { databaseName = uniqueDatabaseName(), ...overrides } = platform;
+type TestOptions = Partial<Platform> & {
+  databaseName?: string;
+  /** Share one instance between several "devices". */
+  gitHub?: FakeGitHub;
+};
+
+/** Real services on an in-memory IndexedDB and a mock GitHub, with a controllable clock. */
+export function createTestServices(options: TestOptions = {}) {
+  const { databaseName = uniqueDatabaseName(), gitHub = new FakeGitHub(), ...overrides } = options;
   const clock = { now: START };
   const chime = new FakeChime();
   const services = createServices({
@@ -30,7 +37,9 @@ export function createTestServices(platform: Partial<Platform> & { databaseName?
     chime,
     now: () => clock.now,
     timeZone: () => 'Asia/Jerusalem',
+    fetch: gitHub.fetch,
+    sleep: () => Promise.resolve(),
     ...overrides,
   });
-  return { services, clock, chime, databaseName };
+  return { services, clock, chime, gitHub, databaseName };
 }

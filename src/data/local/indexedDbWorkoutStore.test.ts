@@ -6,6 +6,7 @@ import { uniqueDatabaseName } from '../../test/services.ts';
 import { buildDraft, buildSession, START, testId } from '../../test/workouts.ts';
 import { LocalDatabase, migrations, requestResult, type StoreName } from './database.ts';
 import { IndexedDbPreferenceStore } from './indexedDbPreferenceStore.ts';
+import { IndexedDbSyncStore } from './indexedDbSyncStore.ts';
 import { IndexedDbWorkoutStore } from './indexedDbWorkoutStore.ts';
 
 let name: string;
@@ -15,6 +16,11 @@ const openStore = () => new IndexedDbWorkoutStore(new LocalDatabase(name));
 const putRaw = (store: StoreName, record: unknown) =>
   new LocalDatabase(name).transaction([store], 'readwrite', (open) =>
     requestResult(open(store).put(record)),
+  );
+
+const outboxRecords = () =>
+  new LocalDatabase(name).transaction(['outbox'], 'readonly', (open) =>
+    requestResult<unknown[]>(open('outbox').getAll()),
   );
 
 beforeEach(() => {
@@ -77,6 +83,7 @@ describe('completed sessions', () => {
     const reopened = openStore();
     expect(await reopened.loadDraft()).toBeNull();
     expect(await reopened.listSessions()).toEqual({ sessions: [session], unreadable: 0 });
+    expect(await outboxRecords()).toEqual([{ sessionId: session.id, issue: null }]);
   });
 
   it('keeps the draft when the session cannot be stored', async () => {
@@ -87,6 +94,7 @@ describe('completed sessions', () => {
     await expect(store.completeDraft(invalid)).rejects.toThrow();
     expect((await store.loadDraft())?.workout.id).toBe(testId(1));
     expect((await store.listSessions()).sessions).toEqual([]);
+    expect(await outboxRecords()).toEqual([]);
   });
 
   it('returns the first record when the same workout is completed again', async () => {
@@ -147,6 +155,9 @@ describe('schema upgrades', () => {
       const upgraded = new IndexedDbWorkoutStore(new LocalDatabase(`${name}-v${version}`));
       expect((await upgraded.listSessions()).sessions).toEqual([session]);
       expect(await upgraded.loadDraft()).toEqual({ workout: draft, revision: 3 });
+      // Workouts from before synchronization existed are queued, not taken for synchronized.
+      const sync = new IndexedDbSyncStore(new LocalDatabase(`${name}-v${version}`));
+      expect((await sync.load()).outbox).toEqual([{ sessionId: session.id, issue: null }]);
     }
   });
 

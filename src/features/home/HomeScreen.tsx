@@ -5,6 +5,7 @@ import { routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import { formatDaysAgo } from '../shared/format.ts';
 import { useObservable, useServices } from '../shared/services.ts';
+import { SyncNotice } from '../shared/SyncNotice.tsx';
 import { WorkoutStorageNotice } from '../shared/WorkoutStorageNotice.tsx';
 
 /** Manual choice between the workout days of the program. No schedule is enforced. */
@@ -64,6 +65,7 @@ export function HomeScreen() {
           ))}
         </ul>
       </details>
+      <SyncNotice />
     </AppShell>
   );
 }

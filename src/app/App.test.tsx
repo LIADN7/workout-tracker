@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { describe, expect, it, vi } from 'vitest';
 import { LocalDatabase } from '../data/local/database.ts';
 import { IndexedDbWorkoutStore } from '../data/local/indexedDbWorkoutStore.ts';
+import { FakeGitHub, TEST_TOKEN } from '../test/fakeGitHub.ts';
 import { createTestServices, uniqueDatabaseName } from '../test/services.ts';
 import { buildDraft, buildSession, START, testId } from '../test/workouts.ts';
+import { serializeSession, sessionPath } from '../domain/session.ts';
 import { App } from './App.tsx';
 
 const DAY = 86_400_000;
@@ -13,7 +15,11 @@ async function open(options: Parameters<typeof createTestServices>[0] = {}, hash
   const context = createTestServices(options);
   render(<App services={context.services} />);
   await act(() =>
-    Promise.all([context.services.history.reload(), context.services.workout.load()]),
+    Promise.all([
+      context.services.history.reload(),
+      context.services.workout.load(),
+      context.services.sync.load(),
+    ]),
   );
   return context;
 }
@@ -198,5 +204,117 @@ describe('history and progress', () => {
     const databaseName = await withHistory(buildSession({ id: testId(1) }));
     await open({ databaseName }, `#/history/${testId(9)}`);
     expect(screen.getByText('האימון לא נמצא')).toBeTruthy();
+  });
+});
+
+describe('synchronization (mocked GitHub)', () => {
+  const tokenField = () => screen.getByLabelText<HTMLInputElement>(/אסימון גישה/);
+  const submitToken = async (token: string) => {
+    fireEvent.change(tokenField(), { target: { value: token } });
+    await click('התחבר');
+  };
+
+  it('shows that workouts are only on this device until they are synchronized', async () => {
+    const session = buildSession({ id: testId(1) });
+    const databaseName = await withHistory(session);
+    await open({ databaseName });
+    expect(await screen.findByText('אימון אחד שמור רק במכשיר הזה')).toBeTruthy();
+    await click('היסטוריה', 'link');
+    expect(await screen.findByText('רק במכשיר הזה')).toBeTruthy();
+
+    await click('הגדרות', 'link');
+    expect(await screen.findByText('לא מחובר')).toBeTruthy();
+    await submitToken(TEST_TOKEN);
+    expect(await screen.findByText('מחובר')).toBeTruthy();
+    expect(await screen.findByText(/אין אימונים שממתינים לסנכרון/)).toBeTruthy();
+    await click('היסטוריה', 'link');
+    expect(await screen.findByText('מסונכרן')).toBeTruthy();
+  });
+
+  it('masks the token and removes it from the page as soon as it is submitted', async () => {
+    await open({}, '#/settings');
+    expect(tokenField().type).toBe('password');
+    expect(tokenField().name).toBe('');
+    const field = tokenField();
+    await submitToken(TEST_TOKEN);
+    expect(field.value).toBe('');
+    await screen.findByText('מחובר');
+    expect(document.documentElement.outerHTML).not.toContain(TEST_TOKEN);
+    expect(location.href).not.toContain(TEST_TOKEN);
+  });
+
+  it('explains unusable and rejected tokens', async () => {
+    const { gitHub } = await open({}, '#/settings');
+    await submitToken('ghp_0123456789');
+    expect((await screen.findByRole('alert')).textContent).toContain('classic');
+    expect(gitHub.requests).toEqual([]);
+
+    gitHub.validToken = 'something else';
+    await submitToken(TEST_TOKEN);
+    expect(await screen.findByText(/האסימון לא תקף/)).toBeTruthy();
+    expect(screen.getByText('לא מחובר')).toBeTruthy();
+  });
+
+  it('promises no automatic sync when connecting fails without a network', async () => {
+    const { gitHub } = await open({}, '#/settings');
+    gitHub.faults.push({ method: 'GET', fault: 'network' });
+    await submitToken(TEST_TOKEN);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'אין חיבור ל־GitHub. נסה להתחבר שוב כשתהיה רשת.',
+    );
+  });
+
+  it('never calls a workout synchronized while its sync state is unknown', async () => {
+    const session = buildSession({ id: testId(1) });
+    const { services } = createTestServices({ databaseName: await withHistory(session) });
+    location.hash = '#/history';
+    await act(() => services.history.reload());
+    render(<App services={services} />);
+    expect(await screen.findByRole('link', { name: /אימון A ·/ })).toBeTruthy();
+    expect(screen.queryByText('מסונכרן')).toBeNull();
+    await act(() => services.sync.load());
+    expect(screen.getByText('רק במכשיר הזה')).toBeTruthy();
+  });
+
+  it('disconnects on request and keeps the history', async () => {
+    const session = buildSession({ id: testId(1) });
+    const databaseName = await withHistory(session);
+    const { services } = await open({ databaseName }, '#/settings');
+    await submitToken(TEST_TOKEN);
+    await click('התנתק');
+    expect(await screen.findByText('לא מחובר')).toBeTruthy();
+    expect(services.history.sessions).toEqual([session]);
+  });
+
+  it('presents a conflict with the option to check again, and renders file names as text', async () => {
+    const session = buildSession({ id: testId(1) });
+    const databaseName = await withHistory(session);
+    const gitHub = new FakeGitHub();
+    gitHub.files.set(
+      sessionPath(session),
+      serializeSession({ ...session, completedAt: session.startedAt }),
+    );
+    gitHub.files.set('sessions/<img src=x onerror=alert(1)>.json', 'broken');
+    await open({ databaseName, gitHub }, '#/settings');
+    await submitToken(TEST_TOKEN);
+
+    expect(await screen.findByRole('heading', { name: 'דורש תשומת לב' })).toBeTruthy();
+    expect(screen.getByText(/שום עותק לא נדרס/)).toBeTruthy();
+    expect(await screen.findByText('sessions/<img src=x onerror=alert(1)>.json')).toBeTruthy();
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+
+    gitHub.files.set(sessionPath(session), serializeSession(session));
+    await click('בדוק שוב');
+    await vi.waitFor(() => expect(screen.queryByText(/שום עותק לא נדרס/)).toBeNull());
+  });
+
+  it('shows workouts from another device', async () => {
+    const session = buildSession({ id: testId(1), day: 'c' });
+    const gitHub = new FakeGitHub();
+    gitHub.files.set(sessionPath(session), serializeSession(session));
+    await open({ gitHub }, '#/settings');
+    await submitToken(TEST_TOKEN);
+    await click('היסטוריה', 'link');
+    expect(await screen.findByRole('link', { name: /אימון C ·/ })).toBeTruthy();
   });
 });

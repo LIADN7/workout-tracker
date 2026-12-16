@@ -25,6 +25,7 @@ const layer = (files, layers) => ({
 });
 
 const OUTER_LAYERS = ['react', 'app', 'components', 'features', 'navigation', 'test'];
+const SERVICES = ['application', 'auth', 'sync'];
 
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'playwright-report', 'test-results'] },
@@ -57,9 +58,11 @@ export default tseslint.config(
       globals: { ...globals.serviceworker, SW_CONFIG: 'readonly' },
     },
   },
-  layer('src/domain/**', [...OUTER_LAYERS, 'application', 'content', 'data', 'platform']),
-  layer('src/data/**', [...OUTER_LAYERS, 'application', 'content', 'platform']),
-  layer('src/application/**', [...OUTER_LAYERS, 'content', 'data']),
+  layer('src/domain/**', [...OUTER_LAYERS, ...SERVICES, 'content', 'data', 'platform']),
+  layer('src/data/**', [...OUTER_LAYERS, 'application', 'sync', 'content', 'platform']),
+  layer('src/auth/**', [...OUTER_LAYERS, 'application', 'sync', 'content', 'data', 'domain']),
+  layer('src/sync/**', [...OUTER_LAYERS, 'content', 'data', 'platform']),
+  layer('src/application/**', [...OUTER_LAYERS, 'auth', 'sync', 'content', 'data']),
   layer('src/components/**', ['app', 'application', 'content', 'data', 'domain', 'features']),
   layer('src/features/**', ['app', 'content', 'data', 'test']),
   // Must stay last: disables stylistic rules that conflict with Prettier.

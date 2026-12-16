@@ -6,6 +6,7 @@ import { routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import { formatDate, formatDuration, formatProgress } from '../shared/format.ts';
 import { HistoryGate } from '../shared/HistoryGate.tsx';
+import { SyncBadge } from '../shared/SyncBadge.tsx';
 
 export function HistoryScreen() {
   return (
@@ -52,6 +53,7 @@ function SessionCard({ session }: { session: WorkoutSession }) {
           {formatDuration(session.startedAt, session.completedAt)} · {formatProgress(session)}
           {optionalDone > 0 && ` · ועוד ${optionalDone} רשות`}
         </small>
+        <SyncBadge sessionId={session.id} />
       </span>
       <Icon name="forward" />
     </a>

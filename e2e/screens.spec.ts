@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { TEST_TOKEN } from '../src/test/fakeGitHub.ts';
+import { connectToGitHub, mockGitHub } from './support/mockGitHub.ts';
 import {
   BASE_PATH,
   exerciseCard,
@@ -17,7 +19,8 @@ const smallTargets = (page: Page) =>
   page.evaluate((minimum) => {
     const small: string[] = [];
     for (const element of document.querySelectorAll('button, a, input, summary')) {
-      if (element.closest('p, .skip-link, [hidden]') || element.matches('.skip-link')) continue;
+      if (element.closest('p, .sync__steps, .skip-link, [hidden]') || element.matches('.skip-link'))
+        continue;
       const { width, height } = element.getBoundingClientRect();
       if (width === 0 || (width >= minimum - 0.5 && height >= minimum - 0.5)) continue;
       const name = element.getAttribute('aria-label') ?? element.textContent;
@@ -95,4 +98,36 @@ test('every screen is accessible, touchable and fits the viewport', async ({ pag
   await expect(page.locator('.progress-card')).toHaveCount(1);
   await expectGoodScreen(page, 'progress');
   expect(problems).toEqual([]);
+});
+
+test('synchronization screens are accessible, touchable and fit the viewport', async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  const { gitHub } = await mockGitHub(context);
+  gitHub.files.set('sessions/2026/03/a-file-with-a-rather-long-name-that-is-broken.json', '{');
+  await page.goto(BASE_PATH);
+  await startWorkout(page, 'A');
+  await finishWorkout(page);
+  await page.goto(BASE_PATH);
+  await expect(page.getByText('אימון אחד שמור רק במכשיר הזה')).toBeVisible();
+  await expectGoodScreen(page, 'home with an unsynchronized workout');
+
+  await page.goto(`${BASE_PATH}#/settings`);
+  await page.getByText('איך יוצרים אסימון').click();
+  await page.getByRole('button', { name: 'התחבר' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expectGoodScreen(page, 'connection form with an error');
+
+  gitHub.faults.push({ method: 'PUT', fault: { status: 403 } });
+  await connectToGitHub(page, TEST_TOKEN);
+  await expect(page.getByRole('alert')).toContainText('לא לשמור');
+  await expectGoodScreen(page, 'connected without write permission');
+  await page.getByRole('button', { name: 'סנכרן עכשיו' }).click();
+  await expect(page.getByRole('heading', { name: 'דורש תשומת לב' })).toBeVisible();
+  await expectGoodScreen(page, 'connected with an unusable file');
+  await page.getByRole('link', { name: 'היסטוריה' }).click();
+  await expect(page.getByText('מסונכרן')).toBeVisible();
+  await expectGoodScreen(page, 'synchronized history');
 });

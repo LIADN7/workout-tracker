@@ -17,12 +17,13 @@ import {
   GROUP_LABEL,
 } from '../shared/format.ts';
 import { HistoryGate } from '../shared/HistoryGate.tsx';
+import { SyncBadge } from '../shared/SyncBadge.tsx';
 
 const BACK = { href: routeHref({ screen: 'history' }), label: 'חזרה להיסטוריה' };
 const NOT_FOUND = (
   <>
     <h2>האימון לא נמצא</h2>
-    <p>ייתכן שהוא נשמר במכשיר אחר.</p>
+    <p>אם הוא נשמר במכשיר אחר, התחבר בהגדרות כדי לסנכרן אותו לכאן.</p>
   </>
 );
 
@@ -63,6 +64,7 @@ function SessionView({ session }: { session: WorkoutSession }) {
             משך: {formatDuration(session.startedAt, session.completedAt)} ·{' '}
             {formatProgress(session)}
           </p>
+          <SyncBadge sessionId={session.id} />
         </div>
       </section>
       {session.groups.map((group) => (

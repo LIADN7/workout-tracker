@@ -5,6 +5,7 @@ import type { RestTimerService } from '../../application/restTimerService.ts';
 import type { WorkoutService } from '../../application/workoutService.ts';
 import type { ExerciseCatalog } from '../../domain/exercise.ts';
 import type { WorkoutProgram } from '../../domain/program.ts';
+import type { SyncService } from '../../sync/syncService.ts';
 
 /** Everything a screen may use. Created once by the composition root and replaced in tests. */
 export type Services = {
@@ -13,6 +14,7 @@ export type Services = {
   workout: WorkoutService;
   history: HistoryService;
   timer: RestTimerService;
+  sync: SyncService;
   now: () => number;
   timeZone: () => string;
 };
