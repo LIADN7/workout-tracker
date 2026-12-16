@@ -43,7 +43,7 @@
 - AI agents never merge pull requests and never push to `main`; only the human owner merges.
 - GitHub cannot distinguish an agent from the owner when both use the same account credentials, so
   this is a process rule recorded here and in `AGENTS.md`, not a technical guarantee. Branch
-  protection (proposed in Sub-Batch 1.4) reduces accidents but does not change that.
+  protection (proposed in [deployment.md](deployment.md)) reduces accidents but does not change that.
 
 ## Reporting
 

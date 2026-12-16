@@ -2,7 +2,7 @@
 
 A small personal workout tracking web app. It is built incrementally in reviewed batches.
 
-- Live site (after the first deployment, Sub-Batch 1.4): <https://liadn7.github.io/workout-tracker/>
+- Live site (available after the first deployment from `main`): <https://liadn7.github.io/workout-tracker/>
 - Application repository (this one): `LIADN7/workout-tracker` (public)
 - Data repository: `LIADN7/workout-tracker-data` (private, not used yet and never required for development, tests or builds)
 
@@ -103,7 +103,7 @@ Pages project URL. This keeps URL handling identical in every environment.
 ## Conventions
 
 - All code, comments, identifiers, documentation and commit messages are in English.
-- The application interface will be in Hebrew (RTL), introduced in Sub-Batch 1.2.
+- The application interface is in Hebrew (RTL).
 - Text files use UTF-8 and LF line endings (`.gitattributes`, `.editorconfig`).
 - No secrets, tokens or credentials are ever committed. See `AGENTS.md`.
 

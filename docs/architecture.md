@@ -22,7 +22,7 @@ to it is a future, runtime-only concern (see [security.md](security.md)).
 | Build and dev      | Vite 8, npm                     | Base path `/workout-tracker/` in every mode       |
 | Unit tests         | Vitest, jsdom, Testing Library  | `npm test`                                        |
 | End-to-end tests   | Playwright (Chromium)           | Runs against the production build, desktop+mobile |
-| Hosting            | GitHub Pages via GitHub Actions | Static files only; added in Sub-Batch 1.4         |
+| Hosting            | GitHub Pages via GitHub Actions | Static files only; `deploy.yml`                   |
 | Future local data  | IndexedDB                       | Not implemented in Batch 1                        |
 | Future remote data | GitHub REST API (Contents API)  | Not implemented in Batch 1                        |
 
