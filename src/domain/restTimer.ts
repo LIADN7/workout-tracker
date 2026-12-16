@@ -106,6 +106,10 @@ export function adjust(timer: RestTimer, direction: 1 | -1, now: number): RestTi
   }
 }
 
+/** Moves the end of a running timer, to follow a correction of the device clock. */
+export const shiftEnd = (timer: RestTimer, ms: number): RestTimer =>
+  timer.status === 'running' ? { ...timer, endsAt: timer.endsAt + ms } : timer;
+
 /** Moves a running timer to `finished` once its end has passed. */
 export function tick(timer: RestTimer, now: number): RestTimer {
   if (timer.status !== 'running' || now < timer.endsAt) return timer;
@@ -113,7 +117,10 @@ export function tick(timer: RestTimer, now: number): RestTimer {
   return { restSeconds, purpose, status: 'finished', endedAt: endsAt };
 }
 
-/** Restores persisted state; anything unexpected falls back to a fresh timer. */
+/**
+ * Restores persisted state. Anything unexpected, or a rest that ended longer ago than any rest
+ * lasts, falls back to a fresh timer.
+ */
 export function restoreTimer(value: unknown, now: number): RestTimer {
   if (typeof value !== 'object' || value === null) return createTimer();
   const raw = value as Record<string, unknown>;
@@ -125,7 +132,7 @@ export function restoreTimer(value: unknown, now: number): RestTimer {
     candidate <= TIMER_MAX_SECONDS * 1000;
 
   if (raw['status'] === 'running' && typeof raw['endsAt'] === 'number') {
-    if (!inRange(raw['endsAt'] - now)) return fresh;
+    if (!inRange(Math.abs(raw['endsAt'] - now))) return fresh;
     return tick({ ...fresh, purpose, status: 'running', endsAt: raw['endsAt'] }, now);
   }
   if (raw['status'] === 'paused' && inRange(raw['remainingMs']) && raw['remainingMs'] > 0) {

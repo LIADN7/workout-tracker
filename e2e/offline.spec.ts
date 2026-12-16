@@ -72,6 +72,16 @@ test.describe('offline application shell', () => {
     expect(names[0]).toMatch(new RegExp(`^${CACHE_PREFIX}[0-9a-f]{16}$`));
   });
 
+  for (const behaviour of ['hanging', 'failing'] as const) {
+    test(`opens from the cache when the host is ${behaviour}`, async ({ page }) => {
+      await page.goto(server.url());
+      await waitForControl(page);
+      server.behaviour = behaviour;
+      await page.reload({ timeout: 15_000 });
+      await expect(page.getByRole('link', { name: /אימון A/ })).toBeVisible();
+    });
+  }
+
   test('precaches the application shell and nothing else', async ({ page }) => {
     await page.goto(server.url());
     await waitForControl(page);

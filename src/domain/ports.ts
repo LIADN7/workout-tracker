@@ -35,13 +35,17 @@ export interface WorkoutStore {
   createDraft(workout: ActiveWorkout): Promise<StoredDraft>;
   /** Saves over the given revision and returns the new one. */
   saveDraft(workout: ActiveWorkout, revision: number): Promise<number>;
-  /** Removes whatever draft is stored, including an unreadable one. */
-  discardDraft(): Promise<void>;
   /**
-   * Atomically stores the session, queues it for synchronization and removes its draft. Repeating
-   * the call with the same session id returns the session stored first and changes nothing.
+   * Removes the draft of this workout, or with `null` a draft that cannot be read. Fails with
+   * `StaleDraftError` when something else is stored.
    */
-  completeDraft(session: WorkoutSession): Promise<WorkoutSession>;
+  discardDraft(workoutId: string | null): Promise<void>;
+  /**
+   * Atomically stores the session, queues it for synchronization and removes the given revision of
+   * its draft. Fails with `StaleDraftError` when the stored draft has changed since. Repeating the
+   * call with the same session id returns the session stored first and changes nothing.
+   */
+  completeDraft(session: WorkoutSession, revision: number): Promise<WorkoutSession>;
   listSessions(): Promise<StoredSessions>;
 }
 

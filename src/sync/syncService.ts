@@ -78,8 +78,11 @@ export class SyncService {
   async load(): Promise<void> {
     try {
       const { outbox, files, lastSyncAt } = await this.deps.store.load();
+      const { problem } = this.state.get();
       this.#patch({
         loaded: true,
+        // Storage works again.
+        problem: problem?.kind === 'local-storage' ? null : problem,
         outbox: new Map(outbox.map((entry) => [entry.sessionId, entry])),
         unusableFiles: files.filter(
           ({ status }) => status === 'malformed' || status === 'unsupported',
@@ -170,7 +173,7 @@ export class SyncService {
     const { problem, retryAt } = this.state.get();
     const waiting = problem?.kind === 'rate-limited' && (retryAt ?? 0) > this.deps.now();
     // A missing permission does not fix itself; only an explicit request tries again.
-    const blocked = problem !== null && retryAt === null;
+    const blocked = problem !== null && problem.kind !== 'local-storage' && retryAt === null;
     if (!waiting && !blocked) await this.sync();
   }
 
@@ -355,9 +358,11 @@ export class SyncService {
 const kindOf = (error: unknown): SyncProblem =>
   error instanceof RemoteError ? error.kind : 'local-storage';
 
-function isSameWorkout(content: string, session: WorkoutSession): boolean {
+function isSameWorkout(content: string | null, session: WorkoutSession): boolean {
   try {
-    return canonicalSession(parseSession(content)) === canonicalSession(session);
+    return (
+      content !== null && canonicalSession(parseSession(content)) === canonicalSession(session)
+    );
   } catch {
     return false;
   }

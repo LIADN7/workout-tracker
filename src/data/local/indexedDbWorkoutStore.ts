@@ -27,6 +27,28 @@ function identify(record: unknown): { id: unknown; revision: unknown } | null {
   return { id: isRecord(workout) ? workout['id'] : undefined, revision: record['revision'] };
 }
 
+function decodeDraft(record: unknown): StoredDraft {
+  const revision = identify(record)?.revision;
+  try {
+    if (!isRecord(record) || typeof revision !== 'number') throw new UnreadableDraftError();
+    return { workout: decodeActiveWorkout(record['workout']), revision };
+  } catch {
+    throw new UnreadableDraftError();
+  }
+}
+
+/** Whether `record` is the draft that the user agreed to delete. */
+function isDiscardable(record: unknown, workoutId: string | null): boolean {
+  if (workoutId !== null) return identify(record)?.id === workoutId;
+  if (record === undefined) return false;
+  try {
+    decodeDraft(record);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export class IndexedDbWorkoutStore implements WorkoutStore {
   constructor(private readonly database: LocalDatabase) {}
 
@@ -34,14 +56,7 @@ export class IndexedDbWorkoutStore implements WorkoutStore {
     const record = await this.database.transaction(['drafts'], 'readonly', (store) =>
       requestResult<unknown>(store('drafts').get(ACTIVE_SLOT)),
     );
-    if (record === undefined) return null;
-    const revision = identify(record)?.revision;
-    try {
-      if (!isRecord(record) || typeof revision !== 'number') throw new UnreadableDraftError();
-      return { workout: decodeActiveWorkout(record['workout']), revision };
-    } catch {
-      throw new UnreadableDraftError();
-    }
+    return record === undefined ? null : decodeDraft(record);
   }
 
   createDraft(workout: ActiveWorkout): Promise<StoredDraft> {
@@ -64,20 +79,22 @@ export class IndexedDbWorkoutStore implements WorkoutStore {
     });
   }
 
-  async discardDraft(): Promise<void> {
-    await this.database.transaction(['drafts'], 'readwrite', (store) =>
-      requestResult(store('drafts').delete(ACTIVE_SLOT)),
-    );
+  async discardDraft(workoutId: string | null): Promise<void> {
+    await this.database.transaction(['drafts'], 'readwrite', async (store) => {
+      const record = await requestResult<unknown>(store('drafts').get(ACTIVE_SLOT));
+      if (!isDiscardable(record, workoutId)) throw new StaleDraftError();
+      await requestResult(store('drafts').delete(ACTIVE_SLOT));
+    });
   }
 
-  completeDraft(session: WorkoutSession): Promise<WorkoutSession> {
+  completeDraft(session: WorkoutSession, revision: number): Promise<WorkoutSession> {
     const stores: StoreName[] = ['drafts', 'sessions', 'outbox'];
     return this.database.transaction(stores, 'readwrite', async (store) => {
       const existing = await requestResult<unknown>(store('sessions').get(session.id));
       if (existing !== undefined) return decodeSession(existing);
 
       const draft = identify(await requestResult<unknown>(store('drafts').get(ACTIVE_SLOT)));
-      if (draft?.id !== session.id) throw new StaleDraftError();
+      if (draft?.id !== session.id || draft.revision !== revision) throw new StaleDraftError();
       const entry: OutboxEntry = { sessionId: session.id, issue: null };
       await requestResult(store('sessions').add(decodeSession(session)));
       await requestResult(store('outbox').put(entry));

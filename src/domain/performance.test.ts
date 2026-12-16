@@ -46,6 +46,25 @@ describe('previous performance', () => {
   });
 });
 
+describe('last weight with a weight for every set', () => {
+  it('follows the sets, not the suggestion that none of them used', () => {
+    const allSets = (n: number, kg: number) =>
+      [0, 1, 2].reduce(
+        (session, index) => withOverride(session, index, kg),
+        onDay(n, { [FLY]: { kg: 40 } }),
+      );
+    expect(lastWeights([allSets(1, 45), allSets(2, 50)]).get(FLY)).toEqual({
+      kind: 'external',
+      kg: 50,
+    });
+  });
+
+  it('keeps the exercise weight when only some sets differ', () => {
+    const session = withOverride(onDay(1, { [FLY]: { kg: 40 } }), 2, 35);
+    expect(lastWeights([session]).get(FLY)).toEqual({ kind: 'external', kg: 40 });
+  });
+});
+
 describe('comparison', () => {
   const compare = (earlier: SlotRecords, later: SlotRecords, exerciseId = FLY, day = 'a') =>
     progressOf(exerciseId, [onDay(1, earlier, day), onDay(2, later, day)])?.comparison;

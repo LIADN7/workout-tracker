@@ -277,6 +277,30 @@ describe('conflicts', () => {
     expect(outbox(device)).toEqual({});
   });
 
+  it('reports an unreadable file in its place and still uploads the others', async () => {
+    const gitHub = new FakeGitHub();
+    const device = await openDevice({
+      gitHub,
+      fetch: async (input, init) => {
+        const response = await gitHub.fetch(input, init);
+        const isBlocked = String(input).includes(blockedPath) && init?.method !== 'PUT';
+        if (!isBlocked || !response.ok) return response;
+        const body = { ...((await response.json()) as object), content: '/w==' };
+        return Response.json(body);
+      },
+    });
+    const blocked = await completeWorkout(device, 'a');
+    const blockedPath = `/contents/${sessionPath(blocked)}`;
+    const other = await completeWorkout(device, 'b');
+    gitHub.files.set(sessionPath(blocked), 'not text');
+    await connect(device);
+    expect(outbox(device)).toEqual({
+      [blocked.id]: { sessionId: blocked.id, issue: 'conflict' },
+    });
+    expect(gitHub.files.get(sessionPath(other))).toBe(serializeSession(other));
+    expect(device.sync.state.get().problem).toBeNull();
+  });
+
   it('accepts the same workout regardless of JSON formatting', async () => {
     const device = await openDevice();
     const session = await completeWorkout(device);
@@ -431,6 +455,25 @@ describe('access problems', () => {
     const device = await openDevice();
     expect(await device.sync.connect('ghp_classic')).toBe('classic');
     expect(device.gitHub.requests).toEqual([]);
+  });
+});
+
+describe('local storage problems', () => {
+  it('continues by itself once the storage can be read again', async () => {
+    const database = new LocalDatabase('test-sync-storage');
+    const device = await openDevice({ database });
+    await connect(device);
+    vi.spyOn(database, 'transaction').mockRejectedValueOnce(new Error('busy'));
+    await device.sync.load();
+    expect(device.sync.state.get()).toMatchObject({
+      loaded: false,
+      problem: { kind: 'local-storage' },
+    });
+
+    const session = await completeWorkout(device);
+    await vi.waitFor(() => expect(device.gitHub.files.has(sessionPath(session))).toBe(true));
+    await idle(device);
+    expect(device.sync.state.get()).toMatchObject({ loaded: true, problem: null });
   });
 });
 

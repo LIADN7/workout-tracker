@@ -58,8 +58,8 @@ Behaviour:
   the next online navigation. Assets are content-hashed and served cache-first.
 - **Updates:** a changed `sw.js` installs a new cache, then `skipWaiting()` and `clients.claim()`
   activate it immediately. A page that is already open keeps running its loaded code until reloaded.
-- **Limitation:** a very slow but technically online connection waits for the network before falling
-  back. Revisit if it matters in the gym.
+- **Weak signal and outages:** if the network does not answer within four seconds, or the host
+  answers with a server error, the cached app is shown instead.
 - **Shared origin:** all GitHub Pages sites of one account share `https://liadn7.github.io`, and
   therefore caches and IndexedDB. Names in this app start with `workout-tracker`.
 - **Old tabs and new database versions:** a tab running older code closes its database connection when

@@ -190,6 +190,39 @@ describe('service worker', () => {
       });
     });
 
+    it('serves the cached shell when the request hangs, but waits if nothing is cached', async () => {
+      vi.useFakeTimers();
+      try {
+        let answer: (response: Response) => void = () => undefined;
+        sw.fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+        const uncached = sw.dispatchFetch(navigation());
+        await vi.advanceTimersByTimeAsync(10_000);
+        const late = new Response('late');
+        answer(late);
+        expect(await uncached).toBe(late);
+
+        const shell = new Response('cached shell');
+        sw.cacheStore.set(`${BASE}index.html`, shell);
+        sw.fetchMock.mockReturnValue(new Promise(() => undefined));
+        const cached = sw.dispatchFetch(navigation());
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(await cached).toBe(shell);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('prefers the cached shell over a server error, but not over other answers', async () => {
+      const shell = new Response('cached shell');
+      sw.cacheStore.set(`${BASE}index.html`, shell);
+      sw.fetchMock.mockResolvedValue(new Response('down', { status: 503 }));
+      expect(await sw.dispatchFetch(navigation())).toBe(shell);
+
+      const missing = new Response('not here', { status: 404 });
+      sw.fetchMock.mockResolvedValue(missing);
+      expect(await sw.dispatchFetch(navigation())).toBe(missing);
+    });
+
     it('surfaces the network error when offline and nothing is cached', async () => {
       sw.fetchMock.mockRejectedValue(new TypeError('offline'));
       await expect(sw.dispatchFetch(navigation())).rejects.toThrow('offline');

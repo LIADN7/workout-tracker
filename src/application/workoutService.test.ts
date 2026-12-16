@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setExerciseWeight, toggleSet, workingWeight } from '../domain/activeWorkout.ts';
+import { StaleDraftError } from '../domain/ports.ts';
 import { LocalDatabase } from '../data/local/database.ts';
 import { createTestServices } from '../test/services.ts';
 
@@ -84,6 +85,90 @@ describe('WorkoutService', () => {
     const session = await first.services.workout.finish();
     expect(await second.services.workout.finish()).toEqual(session);
     expect(second.services.history.sessions).toEqual([session]);
+  });
+
+  it('never finishes from a window that has not seen the latest sets', async () => {
+    const first = await ready();
+    await first.services.workout.start('a');
+    const second = await ready({ databaseName: first.databaseName });
+    second.services.workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+    await expectStored(first.databaseName, 1);
+
+    await expect(first.services.workout.finish()).rejects.toThrow(StaleDraftError);
+    expect(activeWorkout(first)).toEqual(activeWorkout(second));
+    expect(first.services.history.sessions).toEqual([]);
+
+    const session = await first.services.workout.finish();
+    expect(session.groups[0]?.exercises[0]?.sets[0]?.completed).toBe(true);
+  });
+
+  it('never discards a workout that another window started meanwhile', async () => {
+    const first = await ready();
+    await first.services.workout.start('a');
+    const second = await ready({ databaseName: first.databaseName });
+    await second.services.workout.finish();
+    await second.services.workout.start('b');
+
+    await expect(first.services.workout.discard()).rejects.toThrow(StaleDraftError);
+    expect(activeWorkout(first)).toEqual(activeWorkout(second));
+    expect(first.services.history.sessions).toHaveLength(1);
+  });
+
+  it('keeps a set that is tapped while the app is still re-reading the stored workout', async () => {
+    const page = await ready();
+    const { workout } = page.services;
+    await workout.start('a');
+
+    const refreshing = workout.refresh();
+    workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+    await refreshing;
+    expect(activeWorkout(page).groups[0]?.exercises[0]?.sets[0]?.completed).toBe(true);
+    await expectStored(page.databaseName, 1);
+  });
+
+  it('keeps a workout that is started while the app is still re-reading storage', async () => {
+    const page = await ready();
+    const { workout } = page.services;
+    await Promise.all([workout.refresh(), workout.start('a')]);
+    expect(activeWorkout(page).day.id).toBe('a');
+  });
+
+  it('shows changes from another window when the app is opened again', async () => {
+    const first = await ready();
+    await first.services.workout.start('a');
+    const second = await ready({ databaseName: first.databaseName });
+    second.services.workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+    await expectStored(first.databaseName, 1);
+    await first.services.workout.refresh();
+    expect(activeWorkout(first)).toEqual(activeWorkout(second));
+  });
+
+  it('keeps showing the workout when re-reading it fails once', async () => {
+    const database = new LocalDatabase('test-failing-refresh');
+    const page = await ready({ database });
+    await page.services.workout.start('a');
+    const before = activeWorkout(page);
+    vi.spyOn(database, 'transaction').mockRejectedValueOnce(new Error('busy'));
+    await page.services.workout.refresh();
+    expect(activeWorkout(page)).toEqual(before);
+  });
+
+  it('shows the complete history after finishing although it could not be read before', async () => {
+    const first = await ready();
+    await first.services.workout.start('a');
+    await first.services.workout.finish();
+
+    const database = new LocalDatabase(first.databaseName);
+    const { services } = createTestServices({ database });
+    const failure = vi.spyOn(database, 'transaction').mockRejectedValue(new Error('busy'));
+    await services.history.reload();
+    expect(services.history.state.get()).toEqual({ status: 'failed' });
+    failure.mockRestore();
+
+    await services.workout.load();
+    await services.workout.start('b');
+    await services.workout.finish();
+    await vi.waitFor(() => expect(services.history.sessions).toHaveLength(2));
   });
 
   it('adopts the stored state instead of overwriting changes from another tab', async () => {

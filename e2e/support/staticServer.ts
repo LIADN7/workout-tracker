@@ -17,6 +17,8 @@ export type StaticServer = {
   origin: string;
   /** Absolute URL of a path below the base path. */
   url: (path?: string) => string;
+  /** `hanging`: connections are accepted but never answered. `failing`: every answer is a 503. */
+  behaviour: 'normal' | 'hanging' | 'failing';
   /** Stops the server and drops open connections, so the origin becomes truly unreachable. */
   close: () => Promise<void>;
 };
@@ -35,6 +37,11 @@ export async function startStaticServer(
   const sockets = new Set<Socket>();
 
   const server = createServer((request, response) => {
+    if (result.behaviour === 'hanging') return;
+    if (result.behaviour === 'failing') {
+      response.writeHead(503, { 'content-type': 'text/plain' }).end('Service unavailable');
+      return;
+    }
     void (async () => {
       const { pathname } = new URL(request.url ?? '/', 'http://localhost');
       if (!pathname.startsWith(basePath)) {
@@ -72,7 +79,8 @@ export async function startStaticServer(
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   let closed = false;
-  return {
+  const result: StaticServer = {
+    behaviour: 'normal',
     origin,
     url: (path = '') => `${origin}${basePath}${path}`,
     close: async () => {
@@ -82,4 +90,5 @@ export async function startStaticServer(
       await new Promise<void>((done) => server.close(() => done()));
     },
   };
+  return result;
 }

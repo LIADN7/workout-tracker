@@ -88,8 +88,8 @@ the specific name), currently version 2:
 
 - Finishing a workout removes the draft, stores the session and adds the outbox entry in **one
   transaction**. Repeating it returns the stored workout and changes nothing.
-- Each draft write names the revision it is based on. A second tab with an older revision is told to
-  reload instead of overwriting newer data.
+- Saving, finishing and discarding a draft name the revision or workout they are based on. A window
+  with outdated content cannot overwrite, finish or delete newer data; it shows the stored state.
 - A workout without any synchronization record counts as _pending_, never as synchronized.
 - Unreadable records are kept, counted and reported; they are not deleted.
 

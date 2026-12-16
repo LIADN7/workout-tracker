@@ -9,6 +9,7 @@ import {
   restoreTimer,
   resume,
   selectRest,
+  shiftEnd,
   startHold,
   startRest,
   tick,
@@ -36,6 +37,8 @@ type Dependencies = { preferences: PreferenceStore; chime: Chime; now: () => num
 export class RestTimerService {
   readonly state: Observable<TimerView>;
   #interval: ReturnType<typeof setInterval> | null = null;
+  /** Clock reading of the last update; an earlier one now means that the clock was set back. */
+  #lastSeen = 0;
 
   constructor(private readonly deps: Dependencies) {
     this.state = new Observable(this.#view(createTimer(), false));
@@ -43,11 +46,17 @@ export class RestTimerService {
 
   async load(): Promise<void> {
     const { preferences, now } = this.deps;
+    const before = this.state.get();
     const [timer, muted] = await Promise.all([
       preferences.read(TIMER_KEY).catch(() => undefined),
       preferences.read(MUTED_KEY).catch(() => undefined),
     ]);
-    this.#show(restoreTimer(timer, now()), muted === true);
+    // Whatever was pressed while reading is newer than what was read.
+    const current = this.state.get();
+    this.#show(
+      current.timer === before.timer ? restoreTimer(timer, now()) : current.timer,
+      current.muted === before.muted ? muted === true : current.muted,
+    );
   }
 
   start(): void {
@@ -91,10 +100,13 @@ export class RestTimerService {
   readonly tick = (): void => {
     const { timer, muted } = this.state.get();
     const now = this.deps.now();
-    const next = tick(timer, now);
+    const corrected = now < this.#lastSeen ? shiftEnd(timer, now - this.#lastSeen) : timer;
+    if (corrected !== timer) this.#persist(TIMER_KEY, corrected);
+    const next = tick(corrected, now);
+    // The end is not stored: a stored end time says the same, and writing here could replace a
+    // timer that was started in another tab meanwhile.
     if (next.status === 'finished' && timer.status !== 'finished') {
       if (!muted && now - next.endedAt <= SOUND_GRACE_MS) this.deps.chime.play();
-      this.#persist(TIMER_KEY, next);
     }
     this.#show(next, muted);
   };
@@ -119,6 +131,7 @@ export class RestTimerService {
   }
 
   #show(timer: RestTimer, muted: boolean): void {
+    this.#lastSeen = this.deps.now();
     const next = this.#view(timer, muted);
     const current = this.state.get();
     const keys = Object.keys(next) as (keyof TimerView)[];

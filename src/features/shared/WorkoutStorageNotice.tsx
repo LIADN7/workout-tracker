@@ -7,6 +7,7 @@ export function WorkoutStorageNotice() {
   const { workout } = useServices();
   const { status } = useObservable(workout.state);
   const [confirming, setConfirming] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   if (status === 'unavailable') {
     return (
@@ -26,6 +27,7 @@ export function WorkoutStorageNotice() {
       <button type="button" className="button" onClick={() => setConfirming(true)}>
         מחיקת הטיוטה
       </button>
+      {failed && <p>המחיקה נכשלה. אפשר לנסות שוב.</p>}
       {confirming && (
         <ConfirmDialog
           title="למחוק את הטיוטה?"
@@ -34,7 +36,8 @@ export function WorkoutStorageNotice() {
           tone="danger"
           onConfirm={() => {
             setConfirming(false);
-            void workout.discard();
+            setFailed(false);
+            workout.discard().catch(() => setFailed(true));
           }}
           onCancel={() => setConfirming(false)}
         >

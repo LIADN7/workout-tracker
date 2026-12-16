@@ -78,10 +78,18 @@ export function formatDate(localDate: string, style: 'long' | 'short' = 'long'):
   }).format(Date.parse(`${localDate}T00:00:00.000Z`));
 }
 
-export const formatTime = (utcTimestamp: string, timeZone: string): string =>
-  new Intl.DateTimeFormat('he-IL', { timeZone, hour: '2-digit', minute: '2-digit' }).format(
-    Date.parse(utcTimestamp),
-  );
+export function formatTime(utcTimestamp: string, timeZone: string): string {
+  const inZone = (zone: string) =>
+    new Intl.DateTimeFormat('he-IL', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(
+      Date.parse(utcTimestamp),
+    );
+  try {
+    return inZone(timeZone);
+  } catch {
+    // The zone was stored by another device and is unknown to this browser.
+    return `${inZone('UTC')} (UTC)`;
+  }
+}
 
 export function formatDuration(startedAt: string, completedAt: string): string {
   const minutes = Math.round((Date.parse(completedAt) - Date.parse(startedAt)) / 60_000);

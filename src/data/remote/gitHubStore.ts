@@ -1,5 +1,5 @@
 import type { RequestAuthorizer } from '../../auth/tokenSession.ts';
-import { isRecord } from '../../domain/decode.ts';
+import { DecodeError, isRecord } from '../../domain/decode.ts';
 import {
   RemoteError,
   type RemoteFile,
@@ -72,12 +72,22 @@ export class GitHubStore implements RemoteStore {
     return this.#content(body);
   }
 
-  async find(path: string, signal: AbortSignal): Promise<{ sha: string; content: string } | null> {
+  async find(
+    path: string,
+    signal: AbortSignal,
+  ): Promise<{ sha: string; content: string | null } | null> {
+    let body: unknown;
     try {
-      const { body } = await this.#request(`/contents/${path}`, {}, signal);
-      return { sha: text(body, 'sha'), content: this.#content(body) };
+      ({ body } = await this.#request(`/contents/${path}`, {}, signal));
     } catch (error) {
       if (error instanceof RemoteError && error.kind === 'not-found') return null;
+      throw error;
+    }
+    const sha = text(body, 'sha');
+    try {
+      return { sha, content: this.#content(body) };
+    } catch (error) {
+      if (error instanceof DecodeError) return { sha, content: null };
       throw error;
     }
   }
@@ -96,7 +106,8 @@ export class GitHubStore implements RemoteStore {
   }
 
   #content(body: unknown): string {
-    if (text(body, 'encoding') !== 'base64') throw new RemoteError('unexpected');
+    // GitHub leaves the content of very large files out. No workout is remotely that large.
+    if (text(body, 'encoding') !== 'base64') throw new DecodeError('content', 'is not included');
     return decodeBase64(text(body, 'content'));
   }
 

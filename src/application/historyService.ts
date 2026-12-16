@@ -29,12 +29,13 @@ export class HistoryService {
 
   /** Shows a workout that was just completed without waiting for a reload. */
   add(session: WorkoutSession): void {
-    const others = this.sessions.filter((item) => item.id !== session.id);
     const state = this.state.get();
-    this.state.set({
-      status: 'ready',
-      sessions: [...others, session].sort(newestFirst),
-      unreadable: state.status === 'ready' ? state.unreadable : 0,
-    });
+    if (state.status !== 'ready') {
+      // Showing only this workout would look as if the earlier ones were gone.
+      void this.reload();
+      return;
+    }
+    const others = state.sessions.filter((item) => item.id !== session.id);
+    this.state.set({ ...state, sessions: [...others, session].sort(newestFirst) });
   }
 }

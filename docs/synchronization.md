@@ -104,6 +104,7 @@ Waiting workouts are never discarded.
   that are not synchronized. The app asks for persistent storage, but browsers may decline.
 - A device without a token cannot see workouts from other devices.
 - No background synchronization, no editing, deleting or merging of workouts.
+- Two open windows share workouts but not a running timer; each shows the one it started or loaded.
 - The timer cannot alert while the phone is locked or the app is in the background on most phones.
 
 ## First live test

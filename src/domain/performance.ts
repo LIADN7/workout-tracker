@@ -27,15 +27,16 @@ export function performancesOf(
   );
 }
 
-/** The exercise weight if recorded, otherwise the weight of the last set that has one. */
+/**
+ * The exercise weight if a completed set was done with it, otherwise the weight of the last set
+ * that has its own. An exercise weight that every set overrides was never lifted.
+ */
 export function recordedWeight(exercise: ExercisePerformance): Weight | null {
   const performed = completedSets(exercise);
-  if (performed.length === 0) return null;
-  return (
-    exercise.weight ??
-    performed.findLast((set) => set.weightOverride !== null)?.weightOverride ??
-    null
-  );
+  if (exercise.weight && performed.some((set) => set.weightOverride === null)) {
+    return exercise.weight;
+  }
+  return performed.findLast((set) => set.weightOverride !== null)?.weightOverride ?? null;
 }
 
 /** Most recent weight per exercise, ignoring workouts in which no weight was recorded. */

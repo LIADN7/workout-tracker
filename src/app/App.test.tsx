@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { toggleSet } from '../domain/activeWorkout.ts';
 import { LocalDatabase } from '../data/local/database.ts';
 import { IndexedDbWorkoutStore } from '../data/local/indexedDbWorkoutStore.ts';
 import { FakeGitHub, TEST_TOKEN } from '../test/fakeGitHub.ts';
@@ -30,7 +31,7 @@ async function withHistory(...sessions: ReturnType<typeof buildSession>[]) {
   const store = new IndexedDbWorkoutStore(new LocalDatabase(databaseName));
   for (const session of sessions) {
     await store.createDraft(buildDraft({ id: session.id }));
-    await store.completeDraft(session);
+    await store.completeDraft(session, 1);
   }
   return databaseName;
 }
@@ -204,6 +205,58 @@ describe('history and progress', () => {
     const databaseName = await withHistory(buildSession({ id: testId(1) }));
     await open({ databaseName }, `#/history/${testId(9)}`);
     expect(screen.getByText('האימון לא נמצא')).toBeTruthy();
+  });
+});
+
+describe('damaged data', () => {
+  it('shows a session from an unknown time zone instead of failing', async () => {
+    const session = { ...buildSession({ id: testId(1) }), timeZone: 'Israel Time' };
+    await open({ databaseName: await withHistory(session) }, `#/history/${session.id}`);
+    expect(await screen.findByText(/\(UTC\)/)).toBeTruthy();
+  });
+
+  it('replaces a screen that cannot be rendered and lets the user continue', async () => {
+    const reportError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { services } = await open();
+    act(() => {
+      vi.spyOn(services.history, 'state', 'get').mockImplementation(() => {
+        throw new Error('broken');
+      });
+      location.hash = '#/history';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(await screen.findByText('אי אפשר להציג את המסך הזה')).toBeTruthy();
+    vi.restoreAllMocks();
+    reportError.mockRestore();
+    await click('למסך הראשי', 'link');
+    expect(await heading('מעקב אימונים')).toBeTruthy();
+  });
+});
+
+describe('two open windows', () => {
+  it('asks to check the workout when another window changed it before finishing', async () => {
+    const page = await open();
+    await startWorkout('A');
+    const other = createTestServices({ databaseName: page.databaseName }).services;
+    await other.workout.load();
+    other.workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+    await vi.waitFor(async () => {
+      const third = createTestServices({ databaseName: page.databaseName }).services.workout;
+      await third.load();
+      expect(third.state.get()).toEqual(other.workout.state.get());
+    });
+
+    await click('סיום אימון');
+    await click('סיים בכל זאת');
+    expect(await screen.findByText(/האימון השתנה בחלון אחר/)).toBeTruthy();
+    expect(screen.getByText('1 מתוך 15 סטים')).toBeTruthy();
+    expect(page.services.history.sessions).toEqual([]);
+
+    await click('סיים בכל זאת');
+    expect(await heading('סיכום אימון')).toBeTruthy();
+    expect(page.services.history.sessions[0]?.groups[0]?.exercises[0]?.sets[0]?.completed).toBe(
+      true,
+    );
   });
 });
 

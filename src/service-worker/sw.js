@@ -15,6 +15,8 @@ const CACHE_PREFIX = 'workout-tracker-shell-';
 const CACHE_NAME = CACHE_PREFIX + SW_CONFIG.cacheVersion;
 const MEDIA_CACHE_PREFIX = 'workout-tracker-media-';
 const MEDIA_CACHE_NAME = MEDIA_CACHE_PREFIX + SW_CONFIG.mediaVersion;
+/** On a weak signal a request can hang for minutes; the cached app must not wait for it. */
+const NAVIGATION_TIMEOUT_MS = 4000;
 const SHELL_URL = SW_CONFIG.base + 'index.html';
 const PRECACHED_PATHS = new Set(SW_CONFIG.precache);
 const MEDIA_PATHS = new Set(SW_CONFIG.media);
@@ -80,17 +82,18 @@ self.addEventListener('fetch', (event) => {
   // Anything else is left to the browser's default network handling.
 });
 
-// Online users always get the latest HTML; offline users get the cached shell.
+// Online users get the latest HTML; the cached shell is used when the network fails, hangs or the
+// host answers with an error.
 // `no-cache` revalidates with the server instead of trusting a fresh HTTP-cache entry (GitHub Pages
 // sends max-age=600), so a new deployment is picked up immediately when online.
 async function networkFirstShell(request) {
-  try {
-    return await fetch(request, { cache: 'no-cache' });
-  } catch (error) {
-    const cached = await caches.match(SHELL_URL, { cacheName: CACHE_NAME });
-    if (cached) return cached;
-    throw error;
-  }
+  const network = fetch(request, { cache: 'no-cache' });
+  const timeout = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS));
+  const response = await Promise.race([network, timeout]).catch(() => undefined);
+  // Anything below 500 is a real answer, including redirects, whose status is hidden as 0.
+  if (response && response.status < 500) return response;
+  // Without a cached shell there is nothing better than whatever the network ends with.
+  return (await caches.match(SHELL_URL, { cacheName: CACHE_NAME })) ?? network;
 }
 
 // Built assets have content-hashed names, so the cached copy is always correct.

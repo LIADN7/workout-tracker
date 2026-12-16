@@ -44,27 +44,21 @@ export class WorkoutService {
   constructor(private readonly deps: Dependencies) {}
 
   async load(): Promise<void> {
-    try {
-      const draft = await this.deps.store.loadDraft();
-      this.#revision = draft?.revision ?? 0;
-      this.#saved = draft?.workout ?? null;
-      this.state.set(
-        draft
-          ? { status: 'active', workout: draft.workout, saveFailed: false }
-          : { status: 'none' },
-      );
-    } catch (error) {
-      this.state.set({
-        status: error instanceof UnreadableDraftError ? 'unreadable' : 'unavailable',
-      });
-    }
+    this.#adopt(await this.#read());
   }
 
-  /** Picks up changes made in another tab, unless this one still has unsaved changes. */
+  /** Picks up changes made in another tab. Anything that happens in this one takes precedence. */
   async refresh(): Promise<void> {
-    const state = this.state.get();
-    const unsaved = state.status === 'active' && state.workout !== this.#saved;
-    if (!unsaved && !this.#saving && !this.#finishing) await this.load();
+    const before = this.state.get();
+    const active = before.status === 'active' ? before.workout : null;
+    if (active !== null && active !== this.#saved) return;
+
+    const stored = await this.#read();
+    // A change made while reading is newer than what was read.
+    if (this.state.get() !== before || this.#saving || this.#finishing) return;
+    // One failed read says nothing about a workout that is safely stored and on screen.
+    if (active !== null && stored.state.status === 'unavailable') return;
+    this.#adopt(stored);
   }
 
   /** Starts a workout. An existing one is never replaced; it is shown instead. */
@@ -114,11 +108,18 @@ export class WorkoutService {
     return this.#finishing;
   }
 
+  /** Deletes the workout on screen, or a draft that cannot be read; never any other one. */
   async discard(): Promise<void> {
     await this.#saving;
-    await this.deps.store.discardDraft();
-    this.#saved = null;
-    this.state.set({ status: 'none' });
+    const state = this.state.get();
+    try {
+      await this.deps.store.discardDraft(state.status === 'active' ? state.workout.id : null);
+      this.#saved = null;
+      this.state.set({ status: 'none' });
+    } catch (error) {
+      if (error instanceof StaleDraftError) await this.#adoptStoredState();
+      throw error;
+    }
   }
 
   async #complete(): Promise<WorkoutSession> {
@@ -128,6 +129,7 @@ export class WorkoutService {
     try {
       const session = await this.deps.store.completeDraft(
         completeWorkout(state.workout, this.deps.now()),
+        this.#revision,
       );
       this.#saved = null;
       this.state.set({ status: 'none' });
@@ -161,6 +163,24 @@ export class WorkoutService {
         return;
       }
     }
+  }
+
+  async #read(): Promise<{ state: WorkoutState; revision: number }> {
+    try {
+      const draft = await this.deps.store.loadDraft();
+      if (!draft) return { state: { status: 'none' }, revision: 0 };
+      const { workout, revision } = draft;
+      return { state: { status: 'active', workout, saveFailed: false }, revision };
+    } catch (error) {
+      const status = error instanceof UnreadableDraftError ? 'unreadable' : 'unavailable';
+      return { state: { status }, revision: 0 };
+    }
+  }
+
+  #adopt({ state, revision }: { state: WorkoutState; revision: number }): void {
+    this.#revision = revision;
+    this.#saved = state.status === 'active' ? state.workout : null;
+    this.state.set(state);
   }
 
   /** Another tab changed, completed or discarded the workout: show what is really stored. */

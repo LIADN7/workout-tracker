@@ -78,7 +78,7 @@ export function describeProblem({ kind, during }: NonNullable<SyncState['problem
     case 'not-private':
       return 'מאגר הנתונים ציבורי, ולכן הסנכרון נחסם. הפוך אותו לפרטי ונסה שוב.';
     case 'local-storage':
-      return 'הגישה לאחסון המקומי נכשלה. רענן את הדף ונסה שוב.';
+      return 'הגישה לאחסון המקומי נכשלה. נסה שוב, ואם זה לא עוזר רענן את הדף.';
     case 'conflict':
     case 'rejected':
     case 'unexpected':

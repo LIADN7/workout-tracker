@@ -66,8 +66,20 @@ describe('draft persistence', () => {
     await expect(store.loadDraft()).rejects.toThrow(UnreadableDraftError);
     await expect(store.createDraft(buildDraft())).rejects.toThrow(StaleDraftError);
 
-    await store.discardDraft();
+    await store.discardDraft(null);
     expect(await store.loadDraft()).toBeNull();
+  });
+
+  it('discards only the workout that the user meant', async () => {
+    const store = openStore();
+    await store.createDraft(buildDraft({ id: testId(2) }));
+    await expect(store.discardDraft(testId(1))).rejects.toThrow(StaleDraftError);
+    await expect(store.discardDraft(null)).rejects.toThrow(StaleDraftError);
+    expect((await store.loadDraft())?.workout.id).toBe(testId(2));
+
+    await store.discardDraft(testId(2));
+    expect(await store.loadDraft()).toBeNull();
+    await expect(store.discardDraft(null)).rejects.toThrow(StaleDraftError);
   });
 });
 
@@ -78,7 +90,7 @@ describe('completed sessions', () => {
     const session = buildSession({
       slots: { 'machine-chest-press': { kg: 40, reps: [12, 11, 10] } },
     });
-    await store.completeDraft(session);
+    await store.completeDraft(session, 1);
 
     const reopened = openStore();
     expect(await reopened.loadDraft()).toBeNull();
@@ -91,7 +103,7 @@ describe('completed sessions', () => {
     await store.createDraft(buildDraft());
     const invalid = { ...buildSession(), completedAt: 'never' };
 
-    await expect(store.completeDraft(invalid)).rejects.toThrow();
+    await expect(store.completeDraft(invalid, 1)).rejects.toThrow();
     expect((await store.loadDraft())?.workout.id).toBe(testId(1));
     expect((await store.listSessions()).sessions).toEqual([]);
     expect(await outboxRecords()).toEqual([]);
@@ -100,19 +112,31 @@ describe('completed sessions', () => {
   it('returns the first record when the same workout is completed again', async () => {
     const store = openStore();
     await store.createDraft(buildDraft());
-    const first = await store.completeDraft(buildSession({ minutes: 50 }));
+    const first = await store.completeDraft(buildSession({ minutes: 50 }), 1);
 
-    expect(await store.completeDraft(buildSession({ minutes: 70 }))).toEqual(first);
+    expect(await store.completeDraft(buildSession({ minutes: 70 }), 1)).toEqual(first);
     expect((await store.listSessions()).sessions).toEqual([first]);
   });
 
   it('does not complete a workout that was discarded elsewhere', async () => {
     const store = openStore();
     await store.createDraft(buildDraft());
-    await openStore().discardDraft();
+    await openStore().discardDraft(testId(1));
 
-    await expect(store.completeDraft(buildSession())).rejects.toThrow(StaleDraftError);
+    await expect(store.completeDraft(buildSession(), 1)).rejects.toThrow(StaleDraftError);
     expect((await store.listSessions()).sessions).toEqual([]);
+  });
+
+  it('does not complete a workout from outdated content', async () => {
+    const store = openStore();
+    await store.createDraft(buildDraft());
+    const newer = toggleSet(buildDraft(), 'machine-chest-press', 'set-1');
+    await openStore().saveDraft(newer, 1);
+
+    await expect(store.completeDraft(buildSession(), 1)).rejects.toThrow(StaleDraftError);
+    expect((await store.loadDraft())?.workout).toEqual(newer);
+    expect((await store.listSessions()).sessions).toEqual([]);
+    expect(await outboxRecords()).toEqual([]);
   });
 
   it('lists newest first and counts unreadable records without deleting them', async () => {

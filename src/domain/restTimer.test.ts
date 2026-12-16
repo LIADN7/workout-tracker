@@ -90,6 +90,7 @@ describe('restoring after a reload', () => {
     {},
     { restSeconds: 'x' },
     { restSeconds: 60, status: 'running', endsAt: T0 + 1e12 },
+    { restSeconds: 60, status: 'running', endsAt: T0 - 86_400_000 },
     { restSeconds: 60, status: 'paused', remainingMs: -5 },
   ])('falls back to an idle timer for %j', (value) => {
     expect(restoreTimer(value, T0)).toMatchObject({ status: 'idle', restSeconds: 60 });

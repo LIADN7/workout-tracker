@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LocalDatabase } from '../data/local/database.ts';
+import { IndexedDbPreferenceStore } from '../data/local/indexedDbPreferenceStore.ts';
 import { createTestServices } from '../test/services.ts';
 
 // `setInterval` is faked; the clock the timer trusts is `clock.now`, exactly as in a browser
@@ -81,6 +83,49 @@ describe('RestTimerService', () => {
       });
       reloaded.services.timer.reset();
     });
+  });
+
+  it('keeps a timer that is started while the stored one is still being read', async () => {
+    const { services, databaseName } = createTestServices();
+    await new IndexedDbPreferenceStore(new LocalDatabase(databaseName)).write('timerMuted', true);
+    const loading = services.timer.load();
+    services.timer.startPreset(90);
+    await loading;
+    expect(services.timer.state.get()).toMatchObject({ timer: { status: 'running' }, muted: true });
+  });
+
+  it('does not grow when the device clock is set back', () => {
+    const { services, clock, chime } = createTestServices();
+    services.timer.startPreset(60);
+    advance(clock, 20);
+    clock.now -= 600_000;
+    services.timer.tick();
+    expect(services.timer.state.get().remainingSeconds).toBe(40);
+    advance(clock, 41);
+    expect(chime.played).toBe(1);
+
+    clock.now -= 600_000;
+    services.timer.startPreset(60);
+    advance(clock, 1);
+    expect(services.timer.state.get().remainingSeconds).toBe(59);
+  });
+
+  it('does not replace a timer that another window started meanwhile', async () => {
+    const { services, clock, chime, databaseName } = createTestServices();
+    const preferences = new IndexedDbPreferenceStore(new LocalDatabase(databaseName));
+    services.timer.startPreset(60);
+    await vi.waitFor(async () =>
+      expect(await preferences.read('restTimer')).toMatchObject({ status: 'running' }),
+    );
+    const other = { restSeconds: 180, status: 'running', endsAt: clock.now + 180_000 };
+    await preferences.write('restTimer', other);
+
+    advance(clock, 61);
+    expect(chime.played).toBe(1);
+    // Writes run in order, so anything the first window wrote is visible after this one.
+    services.timer.toggleMuted();
+    await vi.waitFor(async () => expect(await preferences.read('timerMuted')).toBe(true));
+    expect(await preferences.read('restTimer')).toEqual(other);
   });
 
   it('adjusts by 15 seconds, pauses and resumes', () => {

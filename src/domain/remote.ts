@@ -58,10 +58,10 @@ export interface RemoteStore {
   check(signal: AbortSignal): Promise<void>;
   /** Every file below `sessions/`, or `null` if nothing changed since `etag`. */
   list(etag: string | null, signal: AbortSignal): Promise<RemoteListing | null>;
-  /** Content of a listed file. Throws `DecodeError` if it is not valid UTF-8 text. */
+  /** Content of a listed file. Throws `DecodeError` if it cannot be read as UTF-8 text. */
   read(file: RemoteFile, signal: AbortSignal): Promise<string>;
-  /** Looks one file up by path; `null` if it does not exist. */
-  find(path: string, signal: AbortSignal): Promise<{ sha: string; content: string } | null>;
+  /** Looks one file up by path; `null` if it does not exist. Unreadable content is `null`, too. */
+  find(path: string, signal: AbortSignal): Promise<{ sha: string; content: string | null } | null>;
   /** Creates a file and returns its sha. Never replaces an existing file. */
   create(path: string, content: string, signal: AbortSignal): Promise<string>;
 }

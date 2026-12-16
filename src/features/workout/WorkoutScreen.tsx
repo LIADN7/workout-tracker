@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AppShell } from '../../components/AppShell.tsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { workoutProgress } from '../../domain/activeWorkout.ts';
+import { StaleDraftError } from '../../domain/ports.ts';
 import { findDay, type ExerciseGroup } from '../../domain/program.ts';
 import type { ActiveWorkout } from '../../domain/session.ts';
 import { navigate, routeHref } from '../../navigation/router.ts';
@@ -39,7 +40,7 @@ export function WorkoutScreen() {
 
 function ActiveWorkoutView(props: { workout: ActiveWorkout; saveFailed: boolean }) {
   const { workout, saveFailed } = props;
-  const { program, workout: service } = useServices();
+  const { program } = useServices();
   const [dialog, setDialog] = useState<'finish' | 'discard' | null>(null);
   const progress = workoutProgress(workout);
   const day = program.id === workout.program.id ? findDay(program, workout.day.id) : null;
@@ -112,21 +113,7 @@ function ActiveWorkoutView(props: { workout: ActiveWorkout; saveFailed: boolean 
       </div>
 
       {dialog === 'finish' && <FinishDialog workout={workout} onClose={() => setDialog(null)} />}
-      {dialog === 'discard' && (
-        <ConfirmDialog
-          title="למחוק את האימון הפעיל?"
-          confirmLabel="מחק אימון"
-          cancelLabel="המשך להתאמן"
-          tone="danger"
-          onConfirm={() => {
-            setDialog(null);
-            void service.discard().then(() => navigate({ screen: 'home' }, { replace: true }));
-          }}
-          onCancel={() => setDialog(null)}
-        >
-          <p>כל מה שסימנת באימון הזה יימחק ולא יופיע בהיסטוריה.</p>
-        </ConfirmDialog>
-      )}
+      {dialog === 'discard' && <DiscardDialog onClose={() => setDialog(null)} />}
     </AppShell>
   );
 }
@@ -141,9 +128,49 @@ function RestHint({ group }: { group: ExerciseGroup }) {
   );
 }
 
+type DialogStatus = 'idle' | 'saving' | 'failed' | 'changed-elsewhere';
+
+const failureOf = (error: unknown): DialogStatus =>
+  error instanceof StaleDraftError ? 'changed-elsewhere' : 'failed';
+
+const CHANGED_ELSEWHERE = (
+  <p role="alert">האימון השתנה בחלון אחר, ומוצג עכשיו המצב העדכני. בדוק אותו ונסה שוב.</p>
+);
+
+function DiscardDialog({ onClose }: { onClose: () => void }) {
+  const { workout: service } = useServices();
+  const [status, setStatus] = useState<DialogStatus>('idle');
+
+  const discard = async () => {
+    setStatus('saving');
+    try {
+      await service.discard();
+      navigate({ screen: 'home' }, { replace: true });
+    } catch (error) {
+      setStatus(failureOf(error));
+    }
+  };
+
+  return (
+    <ConfirmDialog
+      title="למחוק את האימון הפעיל?"
+      confirmLabel="מחק אימון"
+      cancelLabel="המשך להתאמן"
+      tone="danger"
+      busy={status === 'saving'}
+      onConfirm={() => void discard()}
+      onCancel={onClose}
+    >
+      <p>כל מה שסימנת באימון הזה יימחק ולא יופיע בהיסטוריה.</p>
+      {status === 'changed-elsewhere' && CHANGED_ELSEWHERE}
+      {status === 'failed' && <p role="alert">המחיקה נכשלה והאימון עדיין פעיל. אפשר לנסות שוב.</p>}
+    </ConfirmDialog>
+  );
+}
+
 function FinishDialog({ workout, onClose }: { workout: ActiveWorkout; onClose: () => void }) {
   const { workout: service } = useServices();
-  const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
+  const [status, setStatus] = useState<DialogStatus>('idle');
   const { requiredDone, requiredTotal, optionalDone } = workoutProgress(workout);
   const missing = requiredTotal - requiredDone;
 
@@ -152,8 +179,8 @@ function FinishDialog({ workout, onClose }: { workout: ActiveWorkout; onClose: (
     try {
       const session = await service.finish();
       navigate({ screen: 'session', sessionId: session.id }, { replace: true });
-    } catch {
-      setStatus('failed');
+    } catch (error) {
+      setStatus(failureOf(error));
     }
   };
 
@@ -176,6 +203,7 @@ function FinishDialog({ workout, onClose }: { workout: ActiveWorkout; onClose: (
       ) : (
         <p>כל {requiredTotal} הסטים הושלמו. אחרי השמירה אי אפשר לערוך את האימון.</p>
       )}
+      {status === 'changed-elsewhere' && CHANGED_ELSEWHERE}
       {status === 'failed' && (
         <p role="alert">השמירה נכשלה והאימון עדיין פעיל. שום דבר לא נמחק, אפשר לנסות שוב.</p>
       )}
