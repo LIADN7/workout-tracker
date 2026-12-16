@@ -10,3 +10,6 @@
 *.ico binary
 *.woff binary
 *.woff2 binary
+
+# Third-party illustrations stay byte-identical to their published originals.
+public/exercises/*.svg -text

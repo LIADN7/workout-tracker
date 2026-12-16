@@ -5,6 +5,27 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/** Keeps the layer directions of docs/architecture.md: `files` may not import from `layers`. */
+const layer = (files, layers) => ({
+  files: [files],
+  ignores: ['**/*.test.{ts,tsx}'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            group: layers.map((name) => (name === 'react' ? 'react*' : `**/${name}/**`)),
+            message: 'This import breaks the layer rules in docs/architecture.md.',
+          },
+        ],
+      },
+    ],
+  },
+});
+
+const OUTER_LAYERS = ['react', 'app', 'components', 'features', 'navigation', 'test'];
+
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'playwright-report', 'test-results'] },
   js.configs.recommended,
@@ -36,6 +57,11 @@ export default tseslint.config(
       globals: { ...globals.serviceworker, SW_CONFIG: 'readonly' },
     },
   },
+  layer('src/domain/**', [...OUTER_LAYERS, 'application', 'content', 'data', 'platform']),
+  layer('src/data/**', [...OUTER_LAYERS, 'application', 'content', 'platform']),
+  layer('src/application/**', [...OUTER_LAYERS, 'content', 'data']),
+  layer('src/components/**', ['app', 'application', 'content', 'data', 'domain', 'features']),
+  layer('src/features/**', ['app', 'content', 'data', 'test']),
   // Must stay last: disables stylistic rules that conflict with Prettier.
   prettier,
 );
