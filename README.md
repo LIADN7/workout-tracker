@@ -8,13 +8,21 @@ A small personal workout tracking web app. It is built incrementally in reviewed
 
 ## Status
 
-Batch 1 (foundation) is in progress. Only the development foundation exists so far
-(Sub-Batch 1.1): the app is a placeholder page. There is no workout functionality yet.
+Batch 1 (foundation) is in progress. The development environment, a minimal Hebrew RTL application
+shell and the unit and end-to-end test setup exist (Sub-Batches 1.1 and 1.2). CI and GitHub Pages
+deployment follow in Sub-Batches 1.3 and 1.4. There is no workout functionality yet.
 
 ## Stack
 
-React, TypeScript (strict), Vite and npm. Vitest, Playwright, CI and GitHub Pages deployment are
-added in later sub-batches of Batch 1.
+React, TypeScript (strict), Vite and npm; Vitest and Testing Library for unit tests; Playwright for
+end-to-end tests against the production build.
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md): stack, source layout, layer boundaries, future data direction
+- [docs/roadmap.md](docs/roadmap.md): batches and current status
+- [docs/security.md](docs/security.md): no-secrets policy, authentication decision, merge policy
+- [AGENTS.md](AGENTS.md): rules for agents and contributors
 
 ## Requirements
 
@@ -31,8 +39,12 @@ TypeScript 7 yet. Revisit this when `typescript-eslint` adds support.
 
 ```powershell
 npm ci
+npx playwright install chromium
 npm run dev
 ```
+
+`npx playwright install chromium` downloads the test browser once; it is only needed for the
+end-to-end tests.
 
 The dev server prints its URL. The app is served under the production base path, so open
 <http://localhost:5173/workout-tracker/>.
@@ -41,16 +53,19 @@ Use `npm ci` (not `npm install`) for a reproducible install from `package-lock.j
 
 ## Commands
 
-| Command                | Purpose                                           |
-| ---------------------- | ------------------------------------------------- |
-| `npm run dev`          | Start the development server                      |
-| `npm run build`        | Create a production build in `dist/`              |
-| `npm run preview`      | Serve the production build locally                |
-| `npm run lint`         | Run ESLint                                        |
-| `npm run format:check` | Check formatting with Prettier (no changes)       |
-| `npm run format`       | Apply Prettier formatting                         |
-| `npm run typecheck`    | Run the TypeScript compiler without emitting      |
-| `npm run verify`       | Format check, lint, type check and build together |
+| Command                | Purpose                                            |
+| ---------------------- | -------------------------------------------------- |
+| `npm run dev`          | Start the development server                       |
+| `npm run build`        | Create a production build in `dist/`               |
+| `npm run preview`      | Serve the production build locally                 |
+| `npm run lint`         | Run ESLint                                         |
+| `npm run format:check` | Check formatting with Prettier (no changes)        |
+| `npm run format`       | Apply Prettier formatting                          |
+| `npm run typecheck`    | Run the TypeScript compiler without emitting       |
+| `npm test`             | Run the Vitest unit tests once                     |
+| `npm run test:watch`   | Run Vitest in watch mode                           |
+| `npm run test:e2e`     | Run Playwright tests against `dist/` (build first) |
+| `npm run verify`       | Every check above, in order                        |
 
 After `npm run build`, run `npm run preview` and open
 <http://localhost:4173/workout-tracker/> to check the production build.

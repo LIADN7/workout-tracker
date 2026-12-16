@@ -83,5 +83,8 @@ npm ci
 npm run verify
 ```
 
-`verify` runs the format check, ESLint, the type check and the production build. Later sub-batches
-add unit and end-to-end tests to this command.
+`verify` runs the format check, ESLint, the type check, the Vitest unit tests, the production build
+and the Playwright end-to-end tests (which run against the production build in `dist/`). The first
+end-to-end run needs `npx playwright install chromium`.
+
+See `docs/architecture.md` for the source layout and the layer dependency rules.
