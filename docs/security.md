@@ -10,24 +10,49 @@
   secrets before committing.
 - The temporary credential used in Batch 0 testing must not be reused anywhere.
 
-## Authentication decision (future)
+## GitHub token
 
-- A **fine-grained personal access token** limited to the private `workout-tracker-data` repository
-  with Contents read/write permission.
-- Entered manually by the user and held **in memory only** for the active session: not stored in
-  `localStorage`, IndexedDB, cookies, the service worker cache or the URL.
-- Not implemented in Batch 1.
+- **Fine-grained personal access token**, limited to `workout-tracker-data` with Contents read/write.
+  How to create one: [synchronization.md](synchronization.md#connecting). Classic tokens are refused.
+- Held **in memory only**, in a private field of `src/auth/tokenSession.ts`. It is not written to
+  IndexedDB, `localStorage`, `sessionStorage`, cookies, caches, URLs, logs or error messages. The
+  price is that it must be entered again after every reload.
+- It leaves the page only as the `Authorization` header of requests to
+  `https://api.github.com/repos/LIADN7/workout-tracker-data`. The address is fixed in the code, and
+  redirects are not followed.
+- The input is masked, has no field name and is cleared as soon as it is submitted.
+- A 401 answer, **התנתק** and closing the page remove it.
+- The app refuses to connect if the data repository is public.
+- An end-to-end test searches all browser storage, caches, requests, console output and the page for
+  the (fake) token.
+
+What this cannot prevent: malicious code running in the page while a token is in memory, for example
+from a compromised dependency or browser extension. A short expiry and access to a single repository
+limit the damage. The app cannot see how far a fine-grained token reaches, so that part is up to the
+person who creates it.
+
+## Data
+
+- JSON from GitHub and records from IndexedDB are validated completely before use. Text is rendered
+  by React as text; there is no raw HTML, `eval` or dynamic code.
+- Workouts stay in the browser and, if connected, in the private repository. There is no analytics or
+  any other service.
+- Local data is not encrypted. Anyone with access to the unlocked device and browser can read it.
 
 ## Browser and deployment security
 
-- The application is static, served from GitHub Pages, and makes no network calls in Batch 1.
-- No third-party runtime scripts, fonts or images, so there is no third-party code execution surface.
-- The offline service worker caches only the same-origin application-shell files listed at build
-  time. It ignores cross-origin requests (including `api.github.com`), non-GET requests, requests
-  with an `Authorization` header and anything outside `/workout-tracker/`. Unit and end-to-end tests
-  assert this. Future features must not add runtime caching of data or API responses.
-- All GitHub Pages project sites of one account share an origin, so `localStorage`/IndexedDB names
-  must be clearly prefixed.
+- The production page has a content security policy (`tools/contentSecurityPolicyPlugin.ts`): scripts,
+  styles and images only from the app itself, connections only to the app and `api.github.com`, no
+  inline code, no form targets. The referrer is never sent.
+- GitHub Pages cannot send custom headers, so the policy is a `<meta>` element. `frame-ancestors` does
+  not work there: the app cannot forbid being embedded in another site's frame.
+- The service worker caches only files listed at build time. It ignores cross-origin requests
+  (including `api.github.com`), non-GET requests, requests with an `Authorization` header and
+  anything outside `/workout-tracker/`. Unit and end-to-end tests assert this. Never add caching of
+  data or API responses.
+- All GitHub Pages sites of one account share an origin. Database and cache names are therefore
+  specific to this app, and **another project published on `liadn7.github.io` could read the local
+  workouts**. Publish only trusted code there.
 - CI and deployment workflows use least-privilege permissions, contain no secrets and pin
   third-party actions to commit SHAs. Deployment runs only after CI succeeded on `main`.
 

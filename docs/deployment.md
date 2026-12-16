@@ -1,4 +1,4 @@
-# Deployment and offline shell
+# Deployment and service worker
 
 Production URL: <https://liadn7.github.io/workout-tracker/>
 
@@ -26,13 +26,13 @@ feature/batch branch -> pull request -> owner merges into main
 
 ## Offline application shell
 
-Goal: after one successful online visit, the app shell loads without a network. No installation
+Goal: after one successful online visit, the app loads without a network. No installation
 (PWA manifest) is required and none is provided.
 
 **Decision: a small hand-written service worker, not `vite-plugin-pwa`.** The need is tiny (cache a
 handful of static files, update reliably). The plugin would bring Workbox and a large transitive
-dependency tree and a configuration surface that is much bigger than the ~60 lines of worker code,
-which we can read and test completely.
+dependency tree and a configuration surface that is much bigger than the ~100 lines of worker
+code, which we can read and test completely.
 
 | Piece                              | Role                                                                          |
 | ---------------------------------- | ----------------------------------------------------------------------------- |
@@ -50,62 +50,62 @@ Behaviour:
   something. Install precaches all files (bypassing the HTTP cache); activation deletes older
   `workout-tracker-shell-*` caches and nothing else, so other projects on `liadn7.github.io` are not
   affected.
+- **Separate illustration cache:** `workout-tracker-media-<hash>` covers `exercises/` (38 files, about
+  0.6 MB). It is filled in the background after every page load with whatever is missing, so a slow or
+  failed download never blocks the app, and ordinary deployments do not download the images again.
 - **Navigations are network-first** (revalidating, ignoring the 10-minute GitHub Pages HTTP cache),
   falling back to the cached `index.html` when offline. A new deployment is therefore picked up on
   the next online navigation. Assets are content-hashed and served cache-first.
 - **Updates:** a changed `sw.js` installs a new cache, then `skipWaiting()` and `clients.claim()`
   activate it immediately. A page that is already open keeps running its loaded code until reloaded.
 - **Limitation:** a very slow but technically online connection waits for the network before falling
-  back. Acceptable for the shell; revisit if it matters in the gym.
-- **Shared origin warning:** all GitHub Pages project sites of one account share the origin
-  `https://liadn7.github.io`, and therefore the same `localStorage` and IndexedDB namespace. Future
-  storage in this app must use clearly prefixed names (for example `workout-tracker-...`).
+  back. Revisit if it matters in the gym.
+- **Shared origin:** all GitHub Pages sites of one account share `https://liadn7.github.io`, and
+  therefore caches and IndexedDB. Names in this app start with `workout-tracker`.
+- **Old tabs and new database versions:** a tab running older code closes its database connection when
+  a newer version needs to upgrade, and asks for a reload if it can no longer open it.
 
 ## What was validated, and where
 
-| Check                                                                     | Where it is verified                           |
-| ------------------------------------------------------------------------- | ---------------------------------------------- |
-| Production build serves correctly under `/workout-tracker/`               | Local + CI (Playwright, `vite preview`)        |
-| Service worker registers with the correct scope                           | Local + CI (Playwright, own static server)     |
-| Offline reload after the first online visit (server really stopped)       | Local + CI                                     |
-| Static assets and CSS load offline; no console errors                     | Local + CI, desktop and mobile (Pixel 7)       |
-| Cross-origin API request with `Authorization` is not intercepted/cached   | Local + CI                                     |
-| Update: new version replaces the old cache, new HTML shown, still offline | Local + CI                                     |
-| Worker routing rules (unit tests with fakes)                              | Vitest                                         |
-| **Deployment workflow runs and publishes**                                | **Live only (after merge and Pages settings)** |
-| **Real GitHub Pages URL, headers, mobile device, offline on live site**   | **Live only (see checklist below)**            |
+| Check                                                                      | Where it is verified                         |
+| -------------------------------------------------------------------------- | -------------------------------------------- |
+| Production build serves correctly under `/workout-tracker/`                | Local + CI (Playwright, `vite preview`)      |
+| Service worker registers with the correct scope                            | Local + CI (Playwright, own static server)   |
+| Offline reload after the first online visit (server really stopped)        | Local + CI                                   |
+| Static assets and CSS load offline; no console errors                      | Local + CI, desktop and mobile (Pixel 7)     |
+| Cross-origin API request with `Authorization` is not intercepted/cached    | Local + CI                                   |
+| Update: new version replaces the old cache, new HTML shown, still offline  | Local + CI                                   |
+| Worker routing rules (unit tests with fakes)                               | Vitest                                       |
+| Deployment workflow runs and publishes; site identical to the `main` build | Live, 2026-12-16 (Batch 1)                   |
+| Live URL, asset paths, offline reload on the live site                     | Live, 2026-12-16 (Batch 1, desktop Chromium) |
+| **Batches 2 to 4 on the live site, on a real phone**                       | **Open: only after the owner merges**        |
+| **Synchronization with the real repository**                               | **Open: needs the owner's token**            |
 
 Local validation uses the production build, never the dev server.
 
-## Repository settings: proposed changes (owner approval required)
+## Repository settings
 
-Nothing has been changed. Current state, read from the GitHub API on 2026-12-16:
+Read from the GitHub API on 2026-12-17:
 
-| Setting                                    | Current            | Proposed                                   |
-| ------------------------------------------ | ------------------ | ------------------------------------------ |
-| Pages                                      | Not enabled        | Source: **GitHub Actions**                 |
-| `github-pages` environment                 | Does not exist yet | Deployment branches: **`main` only**       |
-| Default workflow token permissions         | Read               | Keep read-only                             |
-| Workflows may create/approve pull requests | Off                | Keep off                                   |
-| Branch protection / rulesets for `main`    | None               | See below                                  |
-| Require actions pinned to full SHAs        | Off                | Optional: turn on (all actions are pinned) |
-| Dependabot alerts / security updates       | Disabled           | Enable both                                |
-| Secret scanning and push protection        | Enabled            | Keep                                       |
+| Setting                                    | Current                        | Recommendation                             |
+| ------------------------------------------ | ------------------------------ | ------------------------------------------ |
+| Pages                                      | Enabled, source GitHub Actions | Keep                                       |
+| `github-pages` environment                 | Deployments from `main` only   | Keep                                       |
+| Default workflow token permissions         | Read                           | Keep                                       |
+| Workflows may create/approve pull requests | Off                            | Keep off                                   |
+| Branch protection / rulesets for `main`    | **None**                       | See below                                  |
+| Dependabot alerts / security updates       | **Off**                        | Turn both on                               |
+| Secret scanning and push protection        | On                             | Keep                                       |
+| Require actions pinned to full SHAs        | Off                            | Optional: turn on (all actions are pinned) |
 
-**When:**
+Still to be decided by the owner, because it can lock people out: protect `main` with a ruleset.
 
-1. Before merging the central pull request: enable Pages with source **GitHub Actions** (Settings ->
-   Pages). Without it the deploy job fails on the first run after the merge. Creating the
-   `github-pages` environment happens automatically; then restrict its deployment branches to `main`
-   (Settings -> Environments -> github-pages).
-2. Before or right after the merge: protect `main` with a ruleset or branch protection rule:
-   - Require a pull request before merging, with **0 required approvals** (a required reviewer would
-     block a single owner).
-   - Require status check **`Verify`** (the CI job name; it must have run once, which it has).
-   - Block force pushes and deletion.
-   - Leave admin bypass **off** if you want the rule to also stop accidental direct pushes by you or
-     an agent using your credentials; turn it on only if you want an emergency escape hatch.
-3. Any time: enable Dependabot alerts and security updates.
+- Require a pull request before merging, with **0 required approvals** (a required reviewer would
+  block a single owner).
+- Require the status check **`Verify`** (the CI job name).
+- Block force pushes and deletion.
+- Leave the admin bypass **off** if the rule should also stop accidental direct pushes by you or by an
+  agent using your credentials.
 
 **Honest limits:** GitHub identifies actors by account. If an agent and the owner share the same
 account credentials, GitHub cannot tell them apart, so branch protection cannot prevent an agent
@@ -114,15 +114,15 @@ from merging a pull request with those credentials. The no-agent-merge rule is a
 builds from being merged. A separate machine account or a fine-grained token without merge
 permission would be needed for a technical guarantee; that is not proposed here.
 
-## Post-merge verification checklist
+## Checklist after merging Batches 2 to 4
 
-Batch 1 is not complete until these are done on the live site:
+1. The `CI` run on the merge commit succeeds, then `Deploy` runs and succeeds.
+2. <https://liadn7.github.io/workout-tracker/> shows the three workouts. A browser that had the old
+   version open shows the new one after a reload.
+3. On a phone: start a workout, complete sets, use the timer with sound, refresh, continue, finish.
+4. Airplane mode and reload: the app, the illustrations and the history are still there.
+5. The [first live synchronization test](synchronization.md#first-live-test).
 
-1. `CI` run on the merge commit succeeds, then the `Deploy` workflow runs and succeeds.
-2. <https://liadn7.github.io/workout-tracker/> returns the app; `/workout-tracker/sw.js` returns
-   JavaScript; asset URLs under `/workout-tracker/assets/` return 200.
-3. No console errors; Hebrew, RTL and mobile layout correct on a real phone or emulation.
-4. Service worker active with scope `/workout-tracker/`; after one visit, airplane mode + reload
-   still shows the app.
-5. A later deployment shows up on the next online load and the old cache is removed.
-6. `main` protection and Pages/environment settings match the table above.
+**Rolling back:** revert the merge with a pull request. The database is then newer than the old code
+expects; the Batch 1 version does not use it, so nothing is lost and a later version continues with
+the data.

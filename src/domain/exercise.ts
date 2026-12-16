@@ -45,7 +45,6 @@ export const decodeExercise = object({
 });
 
 export type Exercise = Infer<typeof decodeExercise>;
-export type ExerciseMedia = Infer<typeof decodeExerciseMedia>;
 
 /** Reusable exercise library. Programs reference its entries by id only. */
 export type ExerciseCatalog = ReadonlyMap<string, Exercise>;

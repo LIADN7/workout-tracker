@@ -11,7 +11,6 @@ export const decodeLocalizedName = object({
   he: string({ maxLength: 200 }),
   en: string({ maxLength: 200 }),
 });
-export type LocalizedName = Infer<typeof decodeLocalizedName>;
 
 /** UTC timestamp exactly as produced by `Date.prototype.toISOString`. */
 export const decodeUtcTimestamp = refine(

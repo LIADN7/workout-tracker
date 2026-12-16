@@ -1,28 +1,56 @@
 # Workout Tracker
 
-A small personal workout tracking web app. It is built incrementally in reviewed batches.
+A small personal web app for a fixed ABC strength programme: Hebrew, right-to-left, made for a phone
+in one hand at the gym. It works offline, needs no account, and can synchronize with a private
+GitHub repository.
 
-- Live site (available after the first deployment from `main`): <https://liadn7.github.io/workout-tracker/>
+- Live site, deployed from `main`: <https://liadn7.github.io/workout-tracker/>
 - Application repository (this one): `LIADN7/workout-tracker` (public)
-- Data repository: `LIADN7/workout-tracker-data` (private, not used yet and never required for development, tests or builds)
+- Data repository: `LIADN7/workout-tracker-data` (private; never needed for development, tests or
+  builds)
+
+![Home, active workout, exercise instructions with the rest timer, details per set, and settings](docs/screens.png)
 
 ## Status
 
-Batch 1 (foundation) is in progress. The development environment, a minimal Hebrew RTL application
-shell, the unit and end-to-end test setup, GitHub Actions CI, the GitHub Pages deployment workflow
-and an offline application-shell service worker exist (Sub-Batches 1.1 to 1.4). The live deployment
-is verified only after the owner merges the Batch 1 pull request and enables Pages (see
-[docs/deployment.md](docs/deployment.md)). There is no workout functionality yet.
+Batch 1 (foundation) is merged and live. Batches 2 to 4 (programme, workout experience, storage and
+synchronization) are implemented on `batch/02-04-workout-mvp` and wait for the owner's review.
+Synchronization is tested against a mock of the GitHub API only; the first run against the real
+repository is a [manual step for the owner](docs/synchronization.md#first-live-test). Details:
+[docs/roadmap.md](docs/roadmap.md).
+
+## What it does
+
+- **Programme:** the fixed ABC programme with 20 exercises, instructions and locally stored
+  illustrations.
+- **Workout:** one weight per exercise for all sets (with the last used weight as a suggestion), one
+  tap per completed set, optional weight and repetitions per set, supersets, drop sets, timed and
+  optional sets. An unfinished workout survives a refresh or a crash.
+- **Rest timer:** started by hand, one for the whole workout, ±15 seconds, presets, sound.
+- **History and progress:** all completed workouts with details, and a cautious comparison with the
+  previous performance of the same exercise.
+- **Synchronization (optional):** one immutable JSON file per workout in the private repository.
+
+Needs a current browser: Chrome or Edge 116, Firefox 124, Safari or iOS 17.4, or newer. Automated
+tests run in Chromium only; Safari and Firefox have not been tested.
+
+Not included: editing the programme, editing or deleting completed workouts, charts, background
+synchronization.
 
 ## Stack
 
-React, TypeScript (strict), Vite and npm; Vitest and Testing Library for unit tests; Playwright for
-end-to-end tests against the production build.
+React, TypeScript (strict), Vite and npm; Vitest and Testing Library for unit and
+integration tests; Playwright and axe for end-to-end tests against the production build. React is the
+only runtime dependency.
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md): stack, source layout, layer boundaries, future data direction
-- [docs/deployment.md](docs/deployment.md): Pages deployment, offline shell, repository settings, live checklist
+- [docs/architecture.md](docs/architecture.md): stack, source layout, layers and main decisions
+- [docs/data-format.md](docs/data-format.md): workout schema, local database, remote files
+- [docs/synchronization.md](docs/synchronization.md): creating a token, connecting, sync and conflict
+  rules, offline use, limitations
+- [docs/deployment.md](docs/deployment.md): Pages deployment, service worker, repository settings
+- [docs/exercise-images.md](docs/exercise-images.md): source and licence of every illustration
 - [docs/roadmap.md](docs/roadmap.md): batches and current status
 - [docs/security.md](docs/security.md): no-secrets policy, authentication decision, merge policy
 - [AGENTS.md](AGENTS.md): rules for agents and contributors
@@ -65,13 +93,17 @@ Use `npm ci` (not `npm install`) for a reproducible install from `package-lock.j
 | `npm run format:check` | Check formatting with Prettier (no changes)        |
 | `npm run format`       | Apply Prettier formatting                          |
 | `npm run typecheck`    | Run the TypeScript compiler without emitting       |
-| `npm test`             | Run the Vitest unit tests once                     |
+| `npm test`             | Run the Vitest unit and integration tests once     |
 | `npm run test:watch`   | Run Vitest in watch mode                           |
 | `npm run test:e2e`     | Run Playwright tests against `dist/` (build first) |
 | `npm run verify`       | Every check above, in order                        |
 
 After `npm run build`, run `npm run preview` and open
-<http://localhost:4173/workout-tracker/> to check the production build.
+<http://localhost:4173/workout-tracker/> to check the production build. Stop the preview before
+running the end-to-end tests; they start their own.
+
+To try the app on a phone in the same network, use `npm run preview -- --host`. Offline use and
+synchronization need HTTPS or `localhost`, so test those on the live site or on the computer.
 
 ## Continuous integration
 
@@ -88,12 +120,12 @@ when the job fails.
 - The workflow does not deploy anything. `.github/workflows/deploy.yml` is a separate workflow that
   publishes to GitHub Pages only after CI succeeded for a push to `main`.
 
-## Offline shell
+## Offline use
 
 In production builds a small service worker (`src/service-worker/sw.js`, scope `/workout-tracker/`)
-caches the application shell so the app reloads offline after one online visit. It is generated
-with a content-based cache version at build time and does not touch API requests or credentials.
-It is not registered by the dev server. Details: [docs/deployment.md](docs/deployment.md).
+caches the application and, separately, the illustrations. It never touches API requests or
+credentials and is not registered by the dev server. Workouts are stored in IndexedDB. Details:
+[docs/deployment.md](docs/deployment.md) and [docs/synchronization.md](docs/synchronization.md).
 
 ## Base path
 

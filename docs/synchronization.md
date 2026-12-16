@@ -1,0 +1,120 @@
+# Synchronization and offline use
+
+The app is local first. Every workout is saved on the device before anything else happens, and every
+function except synchronization works without a connection, an account or a token.
+
+> **Verification status.** Everything here is tested against a mock of the GitHub API. The API
+> behaviour it relies on was checked live in Batch 0, and CORS, ETag and 304 handling were checked
+> in a browser without a token. The app itself has **not** yet been run against the real private
+> repository with a real token. See [First live test](#first-live-test).
+
+## Connecting
+
+### 1. Create a token
+
+Open <https://github.com/settings/personal-access-tokens/new> (fine-grained token) and choose:
+
+| Field             | Value                                                               |
+| ----------------- | ------------------------------------------------------------------- |
+| Resource owner    | `LIADN7`                                                            |
+| Expiration        | Short, for example 90 days                                          |
+| Repository access | **Only select repositories** → `workout-tracker-data`, nothing else |
+| Permissions       | Repository → **Contents: Read and write** (Metadata: Read is added) |
+
+Classic tokens (`ghp_…`) give access to every repository of the account. The app refuses them.
+
+### 2. Connect
+
+Settings (הגדרות) → paste the token → **התחבר**. The app checks that the token works, that the
+repository is private and that its files are readable. A missing _write_ permission can only be
+noticed at the first upload and is then explained on the same screen.
+
+The token stays in memory until the page is closed or reloaded and has to be entered again then. This
+is deliberate, see [security.md](security.md). A password manager is a good place to keep it.
+
+### 3. Disconnect
+
+**התנתק** forgets the token and stops all network activity. Workouts stay on the device. To revoke
+access altogether, delete the token on GitHub.
+
+## What happens, and when
+
+Synchronization runs **while the app is open and connected**: after connecting, after finishing a
+workout, when the network returns, when the app becomes visible again (at most once a minute unless
+something is waiting) and with **סנכרן עכשיו**. A closed app does not synchronize.
+
+1. **Upload.** Waiting workouts are sent one at a time, oldest first, with a second in between. Each
+   becomes a new file; the app never updates or deletes a file.
+2. **Download.** The list of files is requested with the last ETag, so an unchanged repository costs
+   one small request. Only new or changed files are fetched, validated and added to the history. A
+   list that GitHub cuts off is completed directory by directory, never used partially.
+
+| Shown on a workout          | Meaning                                                 |
+| --------------------------- | ------------------------------------------------------- |
+| מסונכרן (synchronized)      | The repository is known to hold exactly this workout    |
+| ממתין לסנכרון (waiting)     | Connected; will be uploaded                             |
+| רק במכשיר הזה (device only) | Not connected; uploaded after the next connection       |
+| התנגשות עם המאגר (conflict) | The repository holds different content for this workout |
+| לא התקבל במאגר (refused)    | GitHub refused the file                                 |
+| נמחק מהמאגר (removed)       | It was saved before but is gone from the repository     |
+
+## Conflict rules
+
+- HTTP 409 and 422 are **not** taken for success. The app reads the file at that path:
+  - same content (compared after validation, independent of formatting): an earlier attempt succeeded
+    and its answer was lost. The workout is synchronized.
+  - different content: a conflict. Both versions stay as they are and the workout is flagged.
+  - no file after 409: the branch moved meanwhile. Temporary, tried again.
+  - no file after 422: refused. Flagged.
+- A synchronized file that changes in the repository later is a conflict as well. The local workout
+  is never replaced.
+- A file that disappears is flagged and uploaded again only on request. Because listings can lag
+  behind writes, this is reported at the earliest ten minutes after the last confirmation.
+- Invalid or too new files are listed in the settings and left alone.
+
+There is no merge function. To resolve a conflict, correct or delete the file on GitHub and press
+**בדוק שוב**.
+
+## Failures
+
+| Situation                          | Behaviour                                                           |
+| ---------------------------------- | ------------------------------------------------------------------- |
+| No network, timeout (20 s), 5xx    | Automatic retry after about 5, 15, 45, 120, then every 300 s        |
+| Rate limit (429, or 403 with hint) | Waits as long as GitHub says, at least a minute without a hint      |
+| 401                                | Token is dropped and the app disconnects. Workouts keep waiting     |
+| 403 without rate limit, 404        | Explained; no automatic retry, because it does not fix itself       |
+| Repository is public               | Connection refused, so private data cannot be published by accident |
+| Refresh or crash during a sync     | Continues from the stored outbox after the next connection          |
+
+Waiting workouts are never discarded.
+
+## Offline use
+
+- After one online visit the app opens without a network. The illustrations are downloaded in the
+  background during that visit; until this has finished, some may be missing offline and a
+  placeholder with the exercise name is shown.
+- Workouts, drafts, history, progress and the timer need no network.
+- A draft survives a refresh, a crash and a closed tab. The rest timer stores its end time and is
+  therefore still correct afterwards.
+
+## Limitations
+
+- The browser owns the local data. Clearing site data, private windows and some automatic clean-up
+  (Safari may remove the data of a site that was not opened for about seven days) delete workouts
+  that are not synchronized. The app asks for persistent storage, but browsers may decline.
+- A device without a token cannot see workouts from other devices.
+- No background synchronization, no editing, deleting or merging of workouts.
+- The timer cannot alert while the phone is locked or the app is in the background on most phones.
+
+## First live test
+
+To be done by the owner, after merging:
+
+1. Create the token as above and connect on the live site.
+2. Finish a short workout. It should show מסונכרן, and one new file should exist below `sessions/` in
+   the private repository.
+3. Connect on a second device: the workout should appear in its history.
+4. Turn on airplane mode on the first device, finish another workout and turn the mode off again with
+   the app still open: it should be uploaded without any further action.
+5. Delete the test files on GitHub if they should not stay. Note that this only flags the local
+   copies (נמחק מהמאגר); they disappear only when the site data is cleared in the browser.

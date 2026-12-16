@@ -1,90 +1,98 @@
 # Architecture
 
-This document describes the architecture as implemented and the boundaries that later batches must
-respect. It is deliberately small: directories and abstractions are added only when a batch needs
-them. Do not create empty placeholder folders.
+This document describes the architecture as implemented and the boundaries that later work must
+respect. It is deliberately small: directories and abstractions are added only when something needs
+them.
+
+Related: [data-format.md](data-format.md), [synchronization.md](synchronization.md),
+[security.md](security.md), [deployment.md](deployment.md).
 
 ## Repositories
 
-| Repository                    | Visibility | Responsibility                                        |
-| ----------------------------- | ---------- | ----------------------------------------------------- |
-| `LIADN7/workout-tracker`      | Public     | Application code, tests, CI/CD and documentation      |
-| `LIADN7/workout-tracker-data` | Private    | Workout data files only (future; not used in Batch 1) |
+| Repository                    | Visibility | Responsibility                                    |
+| ----------------------------- | ---------- | ------------------------------------------------- |
+| `LIADN7/workout-tracker`      | Public     | Application code, tests, CI/CD and documentation  |
+| `LIADN7/workout-tracker-data` | Private    | One JSON file per completed workout, nothing else |
 
-The application never needs the data repository for development, tests or builds. Production access
-to it is a future, runtime-only concern (see [security.md](security.md)).
+The data repository is used only by the running app, with a token entered by the user. Development,
+tests and builds never need it.
 
 ## Technology stack
 
-| Concern            | Choice                          | Notes                                             |
-| ------------------ | ------------------------------- | ------------------------------------------------- |
-| UI                 | React 19, TypeScript (strict)   | TypeScript pinned to 6.0.x (see below)            |
-| Build and dev      | Vite 8, npm                     | Base path `/workout-tracker/` in every mode       |
-| Unit tests         | Vitest, jsdom, Testing Library  | `npm test`                                        |
-| End-to-end tests   | Playwright (Chromium)           | Runs against the production build, desktop+mobile |
-| Hosting            | GitHub Pages via GitHub Actions | Static files only; `deploy.yml`                   |
-| Future local data  | IndexedDB                       | Not implemented in Batch 1                        |
-| Future remote data | GitHub REST API (Contents API)  | Not implemented in Batch 1                        |
+| Concern          | Choice                                         | Notes                                               |
+| ---------------- | ---------------------------------------------- | --------------------------------------------------- |
+| UI               | React 19, TypeScript (strict)                  | React is the only runtime dependency                |
+| Build and dev    | Vite 8, npm                                    | Base path `/workout-tracker/` in every mode         |
+| Local data       | IndexedDB, used directly                       | The source of truth                                 |
+| Remote data      | GitHub REST API                                | Optional                                            |
+| Unit/integration | Vitest, jsdom, Testing Library, fake-indexeddb | `npm test`                                          |
+| End-to-end       | Playwright (Chromium), axe                     | Runs against the production build, desktop + mobile |
+| Hosting          | GitHub Pages via GitHub Actions                | Static files only; `deploy.yml`                     |
 
 There is no external runtime infrastructure: no backend server, database, authentication service or
 runtime CDN.
 
 TypeScript is on the 6.0 line because `typescript-eslint` does not support TypeScript 7 yet.
 
-## Source layout
+## Source layout and layers
 
 ```text
 index.html            Entry point: semantics, metadata, #root and the module script only
-public/               Static files copied as-is (favicon)
-e2e/                  Playwright end-to-end tests (production build)
+public/exercises/     Exercise illustrations
 src/
   main.tsx            Imports global styles and mounts the app
-  app/                Application composition: wires features into the shell, registers the worker
-  components/         Presentational UI building blocks, no knowledge of workouts or data
-  service-worker/     Offline application-shell worker (plain JS, runs in worker scope)
+  app/                Composition root: creates the services, mounts the app, registers the worker
+  features/           Screens: home, workout, history, settings; shared/ holds what they have in common
+  components/         Presentational building blocks without knowledge of workouts
+  navigation/         Hash router
+  application/        Services with state: active workout, rest timer, history
+  sync/               Synchronization service
+  auth/               Token held in memory
+  domain/             Types, validation and rules; pure TypeScript. Interfaces of the stores
+  content/            The ABC program and the exercise catalog
+  data/local/         IndexedDB implementations
+  data/remote/        GitHub implementation
+  platform/           Browser facilities: sound, persistent storage
+  service-worker/     Offline worker (plain JS, runs in worker scope)
   styles/             Global CSS
-  test/               Test setup shared by unit tests
-tools/                Build-time tooling (Vite plugin that generates dist/sw.js)
-docs/                 Architecture, roadmap, security and deployment documentation
+  test/               Test helpers, including the GitHub mock
+e2e/                  Playwright tests
+tools/                Build plugins: service worker, content security policy
 ```
 
-Unit tests live next to the code they test (`*.test.ts(x)`).
-
-## Layers and dependency rules
-
-Only the layers marked **exists** are present today. The others are the agreed direction and are
-created by the batch that first needs them.
-
-| Layer                   | Location (planned)  | Status    | Responsibility                                              |
-| ----------------------- | ------------------- | --------- | ----------------------------------------------------------- |
-| Application composition | `src/app/`          | exists    | Mounting, wiring, top-level layout and navigation           |
-| UI components           | `src/components/`   | exists    | Reusable presentational components                          |
-| Styles                  | `src/styles/`       | exists    | Global CSS, design tokens                                   |
-| Local assets            | `src/assets/`       | on demand | Bundled images/fonts (never external at runtime)            |
-| Feature modules         | `src/features/<x>/` | Batch 3+  | Screens and logic for one capability (e.g. workout session) |
-| Domain / business logic | `src/domain/`       | Batch 2+  | Pure TypeScript types and rules; no React, no I/O           |
-| Data access             | `src/data/`         | Batch 4   | Local (IndexedDB) and remote storage behind interfaces      |
-| Synchronization         | `src/sync/`         | Batch 4   | Serialized write queue, conflict handling                   |
-
-Dependency direction (an arrow means "may import"):
+Tests live next to the code they test (`*.test.ts(x)`).
 
 ```text
-app  ->  features  ->  components
-              |            |
-              v            v
-           domain      (styles)
-              ^
-              |
-         data, sync
+app ──> features ──> components
+ │          │
+ │          └──────> application, sync ──> domain <── content
+ │                                           ▲
+ └──> data (local, remote) ──────────────────┘
 ```
 
-- `domain` imports nothing from React, the browser or other layers.
-- `components` never import from `features`, `data` or `sync`.
-- `features` use `domain` and call data access through interfaces; they never talk to `fetch` or
-  IndexedDB directly.
-- `data` and `sync` implement interfaces defined by `domain`/`features`, so storage can be replaced
-  or faked in tests.
-- `app` is the only place where concrete implementations are chosen and injected.
+- `domain` imports no other layer, no React and no browser API. It defines the interfaces
+  (`ports.ts`, `remote.ts`, `sync.ts`) that `data` implements.
+- `features` talk to services only, never to IndexedDB or `fetch`.
+- `sync` additionally uses the token session from `auth` and the small observable from `application`.
+- `app/createServices.ts` is the only place where implementations are chosen. Tests pass a fake
+  clock, database name, sound and network there and use the real rest.
+- ESLint enforces these directions (`layer(...)` in `eslint.config.js`).
+
+## Main decisions
+
+| Decision                            | Reason                                                                                                   |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Services outside React              | A workout, timer or upload must not depend on which screen is mounted. `useSyncExternalStore` reads them |
+| Types derived from decoders         | Stored and remote data is untrusted; one definition serves as type and as validation                     |
+| Every change is saved at once       | There is no save button. Writes are queued and carry a revision, so two tabs cannot overwrite each other |
+| Outbox written with the workout     | One transaction: a completed workout cannot exist without being known as not synchronized                |
+| One immutable file per workout      | No shared file, so devices never compete for one; every step can be repeated safely                      |
+| Compare content after 409/422       | The status does not tell a lost answer from a conflict                                                   |
+| Timer stores its end time           | Background throttling, sleep and reloads cannot make it drift                                            |
+| Weight belongs to the exercise      | Matches how people train; a set stores a weight only when it differs                                     |
+| Suggestions are visibly not records | A weight from last time becomes data only when a set is completed with it                                |
+| Hash routing, about 60 lines        | GitHub Pages has no rewrites; no library needed                                                          |
+| No state, database or sync library  | The needs are small and the behaviour must be fully understood and tested                                |
 
 ## HTML entry point
 
@@ -99,16 +107,22 @@ business logic, no data and no external resources. This is enforced by `src/inde
   does not depend on writing direction.
 - Semantic landmarks (banner, main, contentinfo), a skip link and visible focus styles.
 - System font stack only. No runtime fonts, images or scripts from other origins.
-- Routing: none yet. When more than one screen exists, prefer a GitHub Pages-compatible approach
-  (hash-based or state-based) over adding a routing library early.
+- Touch targets are at least 44 × 44 px, and state is never shown by colour alone.
+- Mixed Hebrew and Latin text is isolated (`<bdi>`, isolate characters), otherwise ranges such as
+  8–12 would be displayed reversed.
+- Screens have their own address (`#/workout`, `#/history/<id>`), so the back button works.
 
 ## Testing strategy
 
-- **Unit/component tests (Vitest + Testing Library, jsdom):** rendering, landmarks, mounting, and
-  static checks of `index.html`.
-- **End-to-end tests (Playwright):** run against `vite preview` of the production build, in a desktop
-  and a mobile (Pixel 7) Chromium project. They verify base-path serving, absence of console and
-  network errors, Hebrew/RTL behaviour, responsive layout and keyboard access.
+- **Domain tests:** rules, validation, statistics, the content of the programme and the illustrations.
+- **Integration tests:** the real services on an in-memory IndexedDB. Synchronization runs against
+  `src/test/fakeGitHub.ts`, a **mock** that follows the API behaviour verified in Batch 0 and can
+  inject lost responses, failures and limits. They prove the app's rules, not the live API.
+- **Component tests:** complete flows through the rendered app in jsdom.
+- **End-to-end tests:** the production build in a desktop and a mobile (Pixel 7) Chromium: the whole
+  journey from starting a workout to synchronizing after being offline, real offline reloads, axe,
+  touch targets and overflow on every screen, console errors, and that the token reaches neither
+  storage nor any other host. GitHub is mocked here too.
 - `npm run verify` runs every check in order: format, lint, type check, unit tests, build and
   end-to-end tests.
 
@@ -135,28 +149,10 @@ Validated through live tests before Batch 1:
 - Updating with a stale SHA returns HTTP 409; creating an existing file without a SHA returns 422.
 - Conditional GET requests with ETags work.
 - Parallel writes can cause SHA conflicts, and duplicate/conflict handling requires comparing stored
-  content with intended content. Future writes must therefore be serialized.
+  content with intended content. Writes are therefore serialized.
 - The disposable smoke-test branch was deleted and `main` of the data repository is untouched.
 
-## Future data architecture (direction only)
-
-Nothing below is implemented in Batch 1.
-
-- Workout sessions are stored as one JSON file each: `sessions/YYYY/MM/<unique-session-id>.json` in
-  the private data repository.
-- The browser keeps a local copy in IndexedDB (offline use) and synchronizes through the GitHub
-  Contents API using a fine-grained PAT entered manually and held in memory for the session.
-- Writes go through a single serialized queue; on HTTP 409/422 the stored content is compared with the
-  intended content before retrying.
-- Full data models arrive in Batch 2, workout tracking in Batch 3, persistence and synchronization in
-  Batch 4.
-
-## Feature boundaries
-
-In scope for Batch 1: tooling, application shell, tests, CI/CD, GitHub Pages deployment and an offline
-application shell. Out of scope until later batches: the exercise catalog, the ABC program, program
-editing, data schemas, workout screens, weight/repetition tracking, rest timer, history,
-authentication, persistence, synchronization and analytics.
+## Reference material
 
 The original single-file workout HTML is a functional and visual reference only. Its monolithic
 structure, inline handlers, positional identifiers, embedded data and runtime image CDNs are

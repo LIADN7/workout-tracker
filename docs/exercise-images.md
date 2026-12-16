@@ -13,6 +13,9 @@ All exercise pictures are line drawings from Wikimedia Commons, stored locally i
 - **Attribution in the app.** Settings → "קרדיט לאיורים" names the authors and licences and links
   to this page.
 
+`docs/screens.png` is a set of screenshots of the app and shows some of these drawings (Everkinetic,
+CC BY-SA 3.0, scaled down).
+
 Licence and author were read from the Wikimedia Commons API for every file on 2026-12-16 and
 2026-12-17.
 

@@ -14,26 +14,28 @@ features, abstractions or dependencies that the current batch does not require.
 | Repository                    | Visibility | Purpose                            |
 | ----------------------------- | ---------- | ---------------------------------- |
 | `LIADN7/workout-tracker`      | Public     | Application code (this repository) |
-| `LIADN7/workout-tracker-data` | Private    | Future workout data (JSON files)   |
+| `LIADN7/workout-tracker-data` | Private    | Workout data (JSON files)          |
 
 - Application work happens only in this repository.
-- Do not modify the private data repository unless a batch explicitly says so.
+- Do not read or modify the private data repository unless the owner explicitly asks for it. Tests use
+  the mock in `src/test/fakeGitHub.ts`, never the real API.
 - Development, tests and builds must never need credentials or access to the data repository.
 
 ## Workflow
 
-Work is organised into batches, and batches into sub-batches. Batch 1 uses the integration branch
-`batch/01-foundation` with four sequential sub-batches: 1.1 Development Foundation, 1.2 Architecture,
-Application Shell and Tests, 1.3 CI and Quality Gates, 1.4 Deployment and Offline Foundation.
+Work is organised into batches on an integration branch (`batch/...`), each ending in one central pull
+request. Batch 1 is merged. Batches 2 to 4 share `batch/02-04-workout-mvp`; the owner approved working
+through them without a stop in between. See `docs/roadmap.md` for the current status.
 
-For every sub-batch:
+For every batch or sub-batch:
 
 1. Inspect the current state, then state the scope and plan.
-2. Implement only the current sub-batch.
+2. Implement only the approved scope.
 3. Run the automated checks and validate manually where applicable.
 4. Review the change for unnecessary complexity, regressions and security issues; fix what you find.
 5. Commit to the batch branch and push only the batch branch.
-6. Report the results, then stop and wait for explicit human approval before the next sub-batch.
+6. Report the results, then stop and wait for explicit human approval, unless the owner has already
+   approved the next step.
 
 Do not silently expand scope. Functionality that belongs to a later batch must not be introduced early.
 
@@ -50,8 +52,9 @@ Do not silently expand scope. Functionality that belongs to a later batch must n
 
 - Never commit tokens, passwords, API keys, private keys, `.env` files or any credential.
 - Never print, log or store credentials in documentation, tests, fixtures or CI output.
-- The planned GitHub access token (a fine-grained PAT limited to the data repository) will be entered
-  manually by the user at runtime and held in memory only. It is not implemented yet.
+- The GitHub token (a fine-grained PAT limited to the data repository) is entered by the user at
+  runtime and held in memory only, by `src/auth/tokenSession.ts`. Never add a way to store, log,
+  return or display it, and never ask the owner for a real token during development.
 - Reference material (the original HTML app and the Hebrew roadmap) lives outside this repository and
   must not be committed.
 
@@ -76,6 +79,16 @@ Do not silently expand scope. Functionality that belongs to a later batch must n
 - Do not copy structure, logic, positional identifiers or embedded data from the original single-file
   HTML app. It is a functional and visual reference only.
 
+## Data rules
+
+- Completed workouts are immutable, locally and remotely. Never add code that overwrites or deletes
+  one without an explicit decision by the owner.
+- `null` means "not recorded". Never turn it into zero, and never compare it.
+- Never edit a released database migration or workout schema; add a new version
+  (`docs/data-format.md`).
+- Increase the programme `version` when its content changes. Exercise and slot ids are permanent.
+- No workout data, real or synthetic, outside test code.
+
 ## Verification
 
 ```powershell
@@ -83,8 +96,8 @@ npm ci
 npm run verify
 ```
 
-`verify` runs the format check, ESLint, the type check, the Vitest unit tests, the production build
-and the Playwright end-to-end tests (which run against the production build in `dist/`). The first
+`verify` runs the format check, ESLint, the type check, the Vitest tests, the production build and the
+Playwright end-to-end tests (which run against the production build in `dist/`). The first
 end-to-end run needs `npx playwright install chromium`.
 
 See `docs/architecture.md` for the source layout and the layer dependency rules.
