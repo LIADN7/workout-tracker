@@ -71,7 +71,13 @@ export class LocalDatabase {
     body: (store: (name: StoreName) => IDBObjectStore) => Promise<T>,
   ): Promise<T> {
     const database = await this.#connect();
-    const transaction = database.transaction(stores, mode);
+    // Strict: report a write as done only once the browser has flushed it to disk, not when it
+    // may still sit in an operating-system buffer. Browsers without the option ignore it.
+    const transaction = database.transaction(
+      stores,
+      mode,
+      mode === 'readwrite' ? { durability: 'strict' } : undefined,
+    );
     const done = transactionDone(transaction);
     try {
       const result = await body((name) => transaction.objectStore(name));

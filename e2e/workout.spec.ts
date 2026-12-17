@@ -24,6 +24,8 @@ test.describe('active workout', () => {
     await second.getByRole('textbox', { name: 'משקל (ק״ג)' }).fill('37.5');
     await second.getByRole('textbox', { name: 'חזרות בפועל' }).fill('9');
     await expect(page.getByText('2 מתוך 15 סטים')).toBeVisible();
+    // Shown only after the last edit is committed to IndexedDB, so the refresh cannot lose it.
+    await expect(page.getByText('נשמר במכשיר')).toBeVisible();
 
     await page.reload();
     await expect(page.getByText('2 מתוך 15 סטים')).toBeVisible();
@@ -112,8 +114,8 @@ test.describe('rest timer', () => {
     await timer.getByRole('button', { name: 'הפחת 15 שניות' }).click();
     await expect(clock).toHaveText('1:20');
 
-    // Saving is not awaited by the buttons; reload only once the last tap is stored, as a person
-    // would not refresh within the same few milliseconds.
+    // The timer shows no save status; reload once the last tap is stored, so the test checks
+    // the refresh and not the race with the write (covered by unit tests and the unload prompt).
     await expect.poll(() => storedTimerRemainingMs(page)).toBe(80_000);
     await page.reload();
     await page.clock.runFor(20_000);

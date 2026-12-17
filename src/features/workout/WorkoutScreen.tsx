@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
+import type { SaveStatus } from '../../application/workoutService.ts';
 import { AppShell } from '../../components/AppShell.tsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { workoutProgress } from '../../domain/activeWorkout.ts';
@@ -13,7 +14,7 @@ import { WorkoutStorageNotice } from '../shared/WorkoutStorageNotice.tsx';
 import { ExerciseCard } from './ExerciseCard.tsx';
 import { TimerDock } from './TimerDock.tsx';
 
-const HOME = { href: routeHref({ screen: 'home' }), label: 'חזרה למסך הראשי, האימון נשמר' };
+const HOME = { href: routeHref({ screen: 'home' }), label: 'חזרה למסך הראשי' };
 
 export function WorkoutScreen() {
   const { workout } = useServices();
@@ -35,20 +36,37 @@ export function WorkoutScreen() {
       </AppShell>
     );
   }
-  return <ActiveWorkoutView workout={state.workout} saveFailed={state.saveFailed} />;
+  return <ActiveWorkoutView workout={state.workout} save={state.save} />;
 }
 
-function ActiveWorkoutView(props: { workout: ActiveWorkout; saveFailed: boolean }) {
-  const { workout, saveFailed } = props;
-  const { program } = useServices();
+/** Shown only once storage confirms it; a save that takes a moment shows its progress. */
+const SAVE_TEXT: Record<SaveStatus, string> = {
+  saved: 'נשמר במכשיר',
+  saving: 'שומר…',
+  failed: 'לא נשמר',
+};
+
+function ActiveWorkoutView(props: { workout: ActiveWorkout; save: SaveStatus }) {
+  const { workout, save } = props;
+  const { program, workout: workoutService } = useServices();
   const [dialog, setDialog] = useState<'finish' | 'discard' | null>(null);
   const progress = workoutProgress(workout);
   const day = program.id === workout.program.id ? findDay(program, workout.day.id) : null;
 
+  // Leaving waits for the last change to be stored. If it cannot be, the screen stays, with its
+  // error, so that the change is not silently left behind.
+  const leave = (event: MouseEvent) => {
+    if (save === 'saved') return;
+    event.preventDefault();
+    void workoutService.flush().then((saved) => {
+      if (saved) navigate({ screen: 'home' });
+    });
+  };
+
   return (
     <AppShell
       title={`אימון ${workout.day.label} · ${workout.day.title}`}
-      back={HOME}
+      back={{ ...HOME, onClick: leave }}
       headerExtra={
         <div className="header-progress" data-day={workout.day.id}>
           <progress
@@ -60,12 +78,15 @@ function ActiveWorkoutView(props: { workout: ActiveWorkout; saveFailed: boolean 
             {formatProgress(workout)}
             {progress.optionalDone > 0 && ` · ועוד ${progress.optionalDone} רשות`}
           </p>
+          <p className="save-status" data-state={save}>
+            {SAVE_TEXT[save]}
+          </p>
         </div>
       }
       bottom={<TimerDock />}
     >
       <div className="workout" data-day={workout.day.id}>
-        {saveFailed && (
+        {save === 'failed' && (
           <div className="notice notice--error" role="alert">
             <strong>השינוי האחרון לא נשמר במכשיר.</strong> אל תסגור את הדף. נסה לסמן שוב, ואם זה
             חוזר בדוק שיש מקום פנוי במכשיר.

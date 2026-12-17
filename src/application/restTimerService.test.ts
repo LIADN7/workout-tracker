@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalDatabase } from '../data/local/database.ts';
 import { IndexedDbPreferenceStore } from '../data/local/indexedDbPreferenceStore.ts';
+import { holdWrites } from '../test/heldWrites.ts';
 import { createTestServices } from '../test/services.ts';
 
 // `setInterval` is faked; the clock the timer trusts is `clock.now`, exactly as in a browser
@@ -146,5 +147,23 @@ describe('RestTimerService', () => {
     timer.start();
     advance(clock, 5);
     expect(remaining()).toBe(40);
+  });
+
+  it('counts each change as pending until it is stored, and keeps the last of quick changes', async () => {
+    const databaseName = `test-timer-${crypto.randomUUID()}`;
+    const database = new LocalDatabase(databaseName);
+    const { services, clock } = createTestServices({ database });
+    const held = holdWrites(database);
+    services.timer.startPreset(90);
+    services.timer.adjust(1);
+    services.timer.adjust(-1);
+    expect(services.timer.pendingWrites.get()).toBe(3);
+
+    held.release();
+    await vi.waitFor(() => expect(services.timer.pendingWrites.get()).toBe(0));
+    const reloaded = createTestServices({ databaseName });
+    reloaded.clock.now = clock.now;
+    await reloaded.services.timer.load();
+    expect(reloaded.services.timer.state.get().remainingSeconds).toBe(90);
   });
 });

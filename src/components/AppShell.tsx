@@ -5,7 +5,7 @@ type AppShellProps = {
   title: string;
   subtitle?: string;
   /** Where the back link leads; omitted on top-level screens. */
-  back?: { href: string; label: string };
+  back?: { href: string; label: string; onClick?: (event: MouseEvent) => void };
   /** Extra content inside the header, such as a progress bar. */
   headerExtra?: ReactNode;
   /** Fixed area below the content: navigation or screen-specific controls. */
@@ -35,7 +35,12 @@ export function AppShell(props: AppShellProps) {
       <header className="app-header">
         <div className="app-header__inner">
           {back && (
-            <a className="app-header__back" href={back.href} aria-label={back.label}>
+            <a
+              className="app-header__back"
+              href={back.href}
+              aria-label={back.label}
+              onClick={back.onClick}
+            >
               <Icon name="back" />
             </a>
           )}

@@ -4,6 +4,7 @@ import { toggleSet } from '../domain/activeWorkout.ts';
 import { LocalDatabase } from '../data/local/database.ts';
 import { IndexedDbWorkoutStore } from '../data/local/indexedDbWorkoutStore.ts';
 import { FakeGitHub, TEST_TOKEN } from '../test/fakeGitHub.ts';
+import { holdWrites } from '../test/heldWrites.ts';
 import { createTestServices, uniqueDatabaseName } from '../test/services.ts';
 import { buildDraft, buildSession, START, testId } from '../test/workouts.ts';
 import { serializeSession, sessionPath } from '../domain/session.ts';
@@ -152,6 +153,48 @@ describe('workout flow', () => {
     expect(await heading('מעקב אימונים')).toBeTruthy();
     expect(services.workout.state.get().status).toBe('none');
     expect(services.history.sessions).toEqual([]);
+  });
+
+  it('says "saved" only once storage confirms it, and leaves only after the save', async () => {
+    const database = new LocalDatabase(uniqueDatabaseName());
+    await open({ database });
+    await startWorkout('A');
+    expect(screen.getByText('נשמר במכשיר')).toBeTruthy();
+
+    const held = holdWrites(database);
+    fireEvent.click(card('לחיצת חזה בישיבה במכונה').getByRole('button', { name: /^סט 1:/ }));
+    expect(screen.queryByText('נשמר במכשיר')).toBeNull();
+    expect(screen.getByText('שומר…')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('link', { name: 'חזרה למסך הראשי' }));
+    await act(() => Promise.resolve());
+    expect(screen.getByRole('button', { name: 'סיום אימון' })).toBeTruthy();
+
+    held.release();
+    expect(await heading('מעקב אימונים')).toBeTruthy();
+    held.restore();
+  });
+
+  it('stays on the workout with an error when the last change cannot be stored', async () => {
+    const database = new LocalDatabase(uniqueDatabaseName());
+    await open({ database });
+    await startWorkout('A');
+    const failure = vi.spyOn(database, 'transaction').mockRejectedValue(new Error('full'));
+    fireEvent.click(card('לחיצת חזה בישיבה במכונה').getByRole('button', { name: /^סט 1:/ }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+
+    const attempts = failure.mock.calls.length;
+    fireEvent.click(screen.getByRole('link', { name: 'חזרה למסך הראשי' }));
+    // Leaving retried the save, which failed again: the workout stays on screen.
+    await vi.waitFor(() => expect(failure.mock.calls.length).toBe(attempts + 1));
+    await act(() => failure.mock.results.at(-1)?.value.catch(() => undefined));
+    expect(screen.getByRole('button', { name: 'סיום אימון' })).toBeTruthy();
+    expect(location.hash).not.toBe('#/');
+    expect(screen.getByText('לא נשמר')).toBeTruthy();
+
+    failure.mockRestore();
+    fireEvent.click(screen.getByRole('link', { name: 'חזרה למסך הראשי' }));
+    expect(await heading('מעקב אימונים')).toBeTruthy();
   });
 
   it('leads back to a workout in progress instead of starting a second one', async () => {

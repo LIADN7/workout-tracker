@@ -12,6 +12,7 @@ import { GitHubStore } from '../data/remote/gitHubStore.ts';
 import type { Services } from '../features/shared/services.ts';
 import { WebAudioChime, type Chime } from '../platform/chime.ts';
 import { requestPersistentStorage } from '../platform/persistentStorage.ts';
+import { createUnloadGuard } from '../platform/unloadGuard.ts';
 import { SyncService } from '../sync/syncService.ts';
 
 /** Browser facilities that tests replace. */
@@ -88,6 +89,13 @@ export function startServices({ workout, history, timer, sync }: Services): void
   void timer.load();
   void sync.load();
   window.addEventListener('online', () => void sync.online());
+
+  // Leaving the page while a change is still being written could lose it: ask first.
+  const guard = createUnloadGuard();
+  const updateGuard = () => guard(workout.hasUnsavedChanges() || timer.pendingWrites.get() > 0);
+  workout.state.subscribe(updateGuard);
+  timer.pendingWrites.subscribe(updateGuard);
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     timer.tick();

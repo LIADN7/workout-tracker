@@ -8,6 +8,12 @@ import type { ActiveWorkout, WorkoutSession } from '../domain/session.ts';
 import type { HistoryService } from './historyService.ts';
 import { Observable } from './observable.ts';
 
+/**
+ * Whether the workout on screen is stored on this device. `saved` is set only after the storage
+ * transaction has committed, never when a change is merely shown.
+ */
+export type SaveStatus = 'saved' | 'saving' | 'failed';
+
 export type WorkoutState =
   | { status: 'loading' }
   /** Local storage could not be opened, so a workout could not be kept safely. */
@@ -15,7 +21,7 @@ export type WorkoutState =
   | { status: 'none' }
   /** A stored draft exists but cannot be read by this version of the app. */
   | { status: 'unreadable' }
-  | { status: 'active'; workout: ActiveWorkout; saveFailed: boolean };
+  | { status: 'active'; workout: ActiveWorkout; save: SaveStatus };
 
 type Dependencies = {
   store: WorkoutStore;
@@ -32,7 +38,8 @@ type Dependencies = {
 
 /**
  * Owns the in-progress workout. Changes are visible immediately and saved right away in the
- * background; saves run one at a time and always write the latest state.
+ * background; saves run one at a time and always write the latest state. The state says whether
+ * the latest change is stored yet, and finishing waits for every save.
  */
 export class WorkoutService {
   readonly state = new Observable<WorkoutState>({ status: 'loading' });
@@ -80,7 +87,7 @@ export class WorkoutService {
       const draft = await store.createDraft(workout);
       this.#revision = draft.revision;
       this.#saved = draft.workout;
-      this.state.set({ status: 'active', workout: draft.workout, saveFailed: false });
+      this.state.set({ status: 'active', workout: draft.workout, save: 'saved' });
       this.deps.protectStorage();
     } catch (error) {
       if (!(error instanceof StaleDraftError)) throw error;
@@ -93,8 +100,28 @@ export class WorkoutService {
     if (state.status !== 'active' || this.#finishing) return;
     const workout = change(state.workout);
     if (workout === state.workout) return;
-    this.state.set({ ...state, workout });
+    this.state.set({ ...state, workout, save: 'saving' });
     void this.#save();
+  }
+
+  /**
+   * Waits until every change made so far is stored, retrying a save that failed. Returns false if
+   * something on screen is still not stored, so the caller can stay where the user can see it.
+   */
+  async flush(): Promise<boolean> {
+    await this.#save();
+    const state = this.state.get();
+    return state.status !== 'active' || state.save === 'saved';
+  }
+
+  /**
+   * True while something shown on screen could still be lost by closing the page. Finishing needs
+   * no extra care: it starts only after every save, and an interrupted finish leaves the stored
+   * workout active.
+   */
+  hasUnsavedChanges(): boolean {
+    const state = this.state.get();
+    return state.status === 'active' && state.save !== 'saved';
   }
 
   /**
@@ -149,17 +176,21 @@ export class WorkoutService {
     return this.#saving;
   }
 
+  /** Stores the latest workout, again and again while changes keep arriving during a save. */
   async #saveLatest(): Promise<void> {
     for (;;) {
       const state = this.state.get();
-      if (state.status !== 'active' || state.workout === this.#saved) return;
+      if (state.status !== 'active') return;
+      if (state.workout === this.#saved) {
+        this.#setSave('saved');
+        return;
+      }
       try {
         this.#revision = await this.deps.store.saveDraft(state.workout, this.#revision);
         this.#saved = state.workout;
-        this.#setSaveFailed(false);
       } catch (error) {
         if (error instanceof StaleDraftError) await this.#adoptStoredState();
-        else this.#setSaveFailed(true);
+        else this.#setSave('failed');
         return;
       }
     }
@@ -170,7 +201,7 @@ export class WorkoutService {
       const draft = await this.deps.store.loadDraft();
       if (!draft) return { state: { status: 'none' }, revision: 0 };
       const { workout, revision } = draft;
-      return { state: { status: 'active', workout, saveFailed: false }, revision };
+      return { state: { status: 'active', workout, save: 'saved' }, revision };
     } catch (error) {
       const status = error instanceof UnreadableDraftError ? 'unreadable' : 'unavailable';
       return { state: { status }, revision: 0 };
@@ -188,10 +219,8 @@ export class WorkoutService {
     await Promise.all([this.load(), this.deps.history.reload()]);
   }
 
-  #setSaveFailed(saveFailed: boolean): void {
+  #setSave(save: SaveStatus): void {
     const state = this.state.get();
-    if (state.status === 'active' && state.saveFailed !== saveFailed) {
-      this.state.set({ ...state, saveFailed });
-    }
+    if (state.status === 'active' && state.save !== save) this.state.set({ ...state, save });
   }
 }
