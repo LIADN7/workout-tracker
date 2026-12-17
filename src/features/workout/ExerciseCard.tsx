@@ -175,6 +175,7 @@ function SetButton(props: { set: SetPerformance; position: number; onToggle: () 
       <span className="set-button__mark" aria-hidden="true">
         {set.completed ? <Icon name="check" /> : position}
       </span>
+      {/* Keeps "1" and "45 שנ׳" apart in the visible text that speech users match against. */}{' '}
       <span className="set-button__text" aria-hidden="true">
         {text}
       </span>

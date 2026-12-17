@@ -293,8 +293,11 @@
 .text-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.25rem;
   min-block-size: var(--touch);
+  /* Short labels such as "דלג" would otherwise be narrower than a fingertip. */
+  min-inline-size: var(--touch);
   padding: 0.25rem 0.5rem;
   border: 0;
   border-radius: var(--radius-small);
