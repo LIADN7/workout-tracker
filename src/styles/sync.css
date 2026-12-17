@@ -1,0 +1,136 @@
+/* Synchronization state ---------------------------------------------------- */
+
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.sync-badge .icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.sync-badge[data-status='synced'] {
+  color: var(--color-success);
+}
+
+.sync-badge:is([data-status='conflict'], [data-status='rejected'], [data-status='removed']) {
+  color: var(--color-danger);
+}
+
+.sync-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--touch);
+  margin-block-start: 0.75rem;
+  padding-inline: 0.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+
+.sync-notice .icon:last-child {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* Settings ----------------------------------------------------------------- */
+
+.sync {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.sync + .card {
+  margin-block-start: 0.75rem;
+}
+
+.sync .notice {
+  margin-block-end: 0;
+}
+
+.sync__status {
+  color: var(--color-text-muted);
+}
+
+.sync__status strong {
+  color: var(--color-text);
+}
+
+.sync__dot {
+  display: inline-block;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
+.sync__status[data-connection='connected'] .sync__dot {
+  background: var(--color-success);
+}
+
+.sync__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sync__form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sync__form label {
+  font-weight: 600;
+}
+
+.sync__error {
+  color: var(--color-danger);
+}
+
+.sync__hint {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+.sync__steps {
+  display: grid;
+  gap: 0.5rem;
+  padding-inline-start: 1.5rem;
+  list-style: decimal;
+}
+
+.sync__steps bdi {
+  white-space: nowrap;
+}
+
+.sync__issues {
+  display: grid;
+  gap: 1rem;
+}
+
+.sync__issues h3 {
+  font-size: 1rem;
+}
+
+.sync__issues h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch);
+}
+
+.sync__issues .chip {
+  margin-block-start: 0.5rem;
+}
+
+.sync__path {
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}

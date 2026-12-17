@@ -11,6 +11,11 @@ export function registerServiceWorker(): void {
   const register = () => {
     navigator.serviceWorker
       .register(`${baseUrl}sw.js`, { scope: baseUrl, updateViaCache: 'none' })
+      .then(() => navigator.serviceWorker.ready)
+      .then((registration) => {
+        // Downloads any exercise illustrations that are not available offline yet.
+        registration.active?.postMessage({ type: 'cache-exercise-images' });
+      })
       .catch((error: unknown) => {
         console.error('Service worker registration failed.', error);
       });

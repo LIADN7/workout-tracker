@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
+import { contentSecurityPolicyPlugin } from './tools/contentSecurityPolicyPlugin.ts';
 import { serviceWorkerPlugin } from './tools/serviceWorkerPlugin.ts';
 
 // The app is served from https://liadn7.github.io/workout-tracker/ (GitHub Pages project site).
@@ -7,7 +8,7 @@ import { serviceWorkerPlugin } from './tools/serviceWorkerPlugin.ts';
 // environment and base-path mistakes surface locally instead of only in production.
 export default defineConfig({
   base: '/workout-tracker/',
-  plugins: [react(), serviceWorkerPlugin()],
+  plugins: [react(), contentSecurityPolicyPlugin(), serviceWorkerPlugin()],
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],

@@ -19,6 +19,8 @@ function readConfig(source: string) {
     cacheVersion: string;
     base: string;
     precache: string[];
+    mediaVersion: string;
+    media: string[];
   };
 }
 
@@ -76,5 +78,23 @@ describe('createServiceWorkerSource', () => {
     expect(version({ list: files.slice(1) })).not.toBe(original);
     expect(version({ template: `${TEMPLATE}//changed` })).not.toBe(original);
     expect(version({ base: '/other/' })).not.toBe(original);
+  });
+
+  it('keeps illustrations out of the shell precache and versions them separately', () => {
+    const picture = (text: string) => file('exercises/plank-1.svg', text);
+    const configFor = (list: BuiltFile[]) =>
+      readConfig(createServiceWorkerSource({ template: TEMPLATE, base: BASE, files: list }));
+
+    const original = configFor([...files, picture('<svg/>')]);
+    expect(original.media).toEqual([`${BASE}exercises/plank-1.svg`]);
+    expect(original.precache).not.toContain(`${BASE}exercises/plank-1.svg`);
+
+    const newPicture = configFor([...files, picture('<svg>changed</svg>')]);
+    expect(newPicture.mediaVersion).not.toBe(original.mediaVersion);
+    expect(newPicture.cacheVersion).toBe(original.cacheVersion);
+
+    const newCode = configFor([...files, picture('<svg/>'), file('assets/new.js', '1')]);
+    expect(newCode.mediaVersion).toBe(original.mediaVersion);
+    expect(newCode.cacheVersion).not.toBe(original.cacheVersion);
   });
 });

@@ -1,0 +1,45 @@
+:root {
+  --color-bg: #eef2f5;
+  --color-surface: #ffffff;
+  --color-sunken: #f4f7f9;
+  --color-text: #172b40;
+  --color-text-muted: #4d6274;
+  --color-primary: #17334b;
+  --color-primary-soft: #26496a;
+  --color-border: #cbd5df;
+  --color-danger: #a3261c;
+  --color-danger-soft: #fdeeec;
+  --color-success: #0a6b45;
+
+  /* Accent of the current workout day; overridden by [data-day] below. */
+  --accent: #087f83;
+  --accent-soft: #e2f1f1;
+
+  --radius: 1rem;
+  --radius-small: 0.75rem;
+  --space: 1rem;
+  --shadow: 0 1px 2px rgb(23 51 75 / 8%), 0 4px 14px rgb(23 51 75 / 6%);
+  --touch: 2.75rem;
+  --content-max-inline-size: 40rem;
+
+  font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+  color-scheme: light;
+}
+
+[data-day='a'] {
+  --accent: #087f83;
+  --accent-soft: #e2f1f1;
+}
+
+[data-day='b'] {
+  --accent: #4453a6;
+  --accent-soft: #e9ebf7;
+}
+
+[data-day='c'] {
+  --accent: #a8481f;
+  --accent-soft: #f9ece5;
+}

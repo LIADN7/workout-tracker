@@ -1,0 +1,238 @@
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { Icon } from '../../components/Icon.tsx';
+import type { TokenProblem } from '../../auth/tokenSession.ts';
+import { routeHref } from '../../navigation/router.ts';
+import type { SyncState } from '../../sync/syncService.ts';
+import { formatDate, formatTime } from '../shared/format.ts';
+import { localDateOf } from '../../domain/identity.ts';
+import { useObservable, useServices } from '../shared/services.ts';
+import {
+  describeProblem,
+  formatLocalOnly,
+  formatPending,
+  ISSUE_EXPLANATION,
+  pendingCount,
+} from '../shared/syncText.ts';
+
+const NEW_TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
+
+/** Connection to the private data repository and everything that needs the user's attention. */
+export function SyncSettings() {
+  const { sync } = useServices();
+  const state = useObservable(sync.state);
+  return (
+    <>
+      <section className="card sync" aria-labelledby="sync-title">
+        <h2 id="sync-title">סנכרון עם GitHub</h2>
+        <ConnectionStatus state={state} />
+        {state.problem && (
+          <div className="notice notice--error" role="alert">
+            {describeProblem(state.problem)}
+            {state.retryAt !== null && <RetryTime at={state.retryAt} />}
+          </div>
+        )}
+        {state.connection === 'connected' ? (
+          <div className="sync__actions">
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={state.syncing}
+              onClick={() => void sync.sync()}
+            >
+              {state.syncing ? 'מסנכרן…' : 'סנכרן עכשיו'}
+            </button>
+            <button type="button" className="button" onClick={() => sync.disconnect()}>
+              התנתק
+            </button>
+          </div>
+        ) : (
+          <ConnectForm connecting={state.connection === 'connecting'} />
+        )}
+      </section>
+      <SyncIssues state={state} />
+    </>
+  );
+}
+
+const CONNECTION_LABEL: Record<SyncState['connection'], string> = {
+  disconnected: 'לא מחובר',
+  connecting: 'בודק את החיבור…',
+  connected: 'מחובר',
+};
+
+function ConnectionStatus({ state }: { state: SyncState }) {
+  const pending = pendingCount(state);
+  const connected = state.connection === 'connected';
+  return (
+    <div className="sync__status" data-connection={state.connection}>
+      <p role="status">
+        <span className="sync__dot" aria-hidden="true" />
+        <strong>{CONNECTION_LABEL[state.connection]}</strong>
+      </p>
+      <p>
+        {pending > 0
+          ? connected
+            ? formatPending(pending)
+            : formatLocalOnly(pending)
+          : state.loaded && 'אין אימונים שממתינים לסנכרון'}
+        {state.lastSyncAt && <LastSync at={state.lastSyncAt} />}
+      </p>
+    </div>
+  );
+}
+
+/** Time of day, with the date unless it is today. */
+function useMoment(epochMs: number): string {
+  const { now, timeZone } = useServices();
+  const zone = timeZone();
+  const time = formatTime(new Date(epochMs).toISOString(), zone);
+  const date = localDateOf(epochMs, zone);
+  return date === localDateOf(now(), zone) ? time : `${formatDate(date, 'short')}, ${time}`;
+}
+
+const LastSync = ({ at }: { at: string }) => <> · סונכרן לאחרונה: {useMoment(Date.parse(at))}</>;
+const RetryTime = ({ at }: { at: number }) => <> ניסיון נוסף אוטומטי בשעה {useMoment(at)}.</>;
+
+const TOKEN_PROBLEM: Record<TokenProblem, string> = {
+  empty: 'הדבק אסימון כדי להתחבר.',
+  classic:
+    'זה אסימון מסוג classic, שנותן גישה לכל המאגרים שלך. צריך אסימון מסוג fine-grained למאגר הנתונים בלבד.',
+  malformed: 'הטקסט לא נראה כמו אסימון fine-grained. הוא צריך להתחיל ב־github_pat_.',
+};
+
+function ConnectForm({ connecting }: { connecting: boolean }) {
+  const { sync } = useServices();
+  const inputId = useId();
+  const errorId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState<TokenProblem | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const input = inputRef.current;
+    if (!input) return;
+    // The token is read once and wiped from the page; it never becomes component state.
+    const token = input.value;
+    input.value = '';
+    setProblem(await sync.connect(token));
+  };
+
+  return (
+    <>
+      <p>האפליקציה עובדת במלואה גם בלי חיבור. החיבור מגבה את האימונים ומציג אותם בכל מכשיר.</p>
+      {/* No field has a name, so even a native submission could not put the token in a URL. */}
+      <form className="sync__form" method="post" onSubmit={(event) => void submit(event)}>
+        <label htmlFor={inputId}>אסימון גישה (Personal access token)</label>
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="password"
+          dir="ltr"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder="github_pat_…"
+          disabled={connecting}
+          aria-invalid={problem !== null}
+          aria-describedby={problem ? errorId : undefined}
+        />
+        {problem && (
+          <p id={errorId} className="sync__error" role="alert">
+            {TOKEN_PROBLEM[problem]}
+          </p>
+        )}
+        <button type="submit" className="button button--primary" disabled={connecting}>
+          {connecting ? 'בודק…' : 'התחבר'}
+        </button>
+      </form>
+      <p className="sync__hint">
+        האסימון נשמר בזיכרון בלבד ונמחק כשהדף נסגר או נטען מחדש, ולכן תצטרך להזין אותו שוב.
+      </p>
+      <details className="disclosure">
+        <summary>
+          איך יוצרים אסימון
+          <Icon name="chevron" />
+        </summary>
+        <ol className="sync__steps">
+          <li>
+            פתח את{' '}
+            <a href={NEW_TOKEN_URL} rel="noreferrer" target="_blank">
+              יצירת אסימון fine-grained ב־GitHub
+            </a>
+            .
+          </li>
+          <li>בחר תוקף קצר, למשל 90 יום.</li>
+          <li>
+            תחת <bdi>Repository access</bdi> בחר <bdi>Only select repositories</bdi> ואז את המאגר{' '}
+            <bdi>workout-tracker-data</bdi> בלבד.
+          </li>
+          <li>
+            תחת <bdi>Permissions</bdi> הוסף <bdi>Contents</bdi> ברמת <bdi>Read and write</bdi>.
+            ההרשאה <bdi>Metadata</bdi> מתווספת מעצמה.
+          </li>
+          <li>צור את האסימון, העתק אותו והדבק אותו כאן.</li>
+        </ol>
+      </details>
+    </>
+  );
+}
+
+/** Workouts and repository files that cannot be synchronized without a decision by the user. */
+function SyncIssues({ state }: { state: SyncState }) {
+  const { sync, history } = useServices();
+  const historyState = useObservable(history.state);
+  const issues = [...state.outbox.values()].filter((entry) => entry.issue !== null);
+  const { unusableFiles } = state;
+  if (issues.length + unusableFiles.length === 0) return null;
+  const sessions = historyState.status === 'ready' ? historyState.sessions : [];
+
+  return (
+    <section className="card sync" aria-labelledby="issues-title">
+      <h2 id="issues-title">דורש תשומת לב</h2>
+      <ul className="sync__issues">
+        {issues.map(({ sessionId, issue }) => {
+          const session = sessions.find((item) => item.id === sessionId);
+          return (
+            issue && (
+              <li key={sessionId}>
+                <h3>
+                  {session ? (
+                    <a href={routeHref({ screen: 'session', sessionId })}>
+                      אימון {session.day.label} מ־{formatDate(session.localDate, 'short')}
+                    </a>
+                  ) : (
+                    'אימון שמור במכשיר'
+                  )}
+                </h3>
+                <p>{ISSUE_EXPLANATION[issue]}</p>
+                {state.connection === 'connected' && (
+                  <button
+                    type="button"
+                    className="chip"
+                    disabled={state.syncing}
+                    onClick={() => void sync.retry(sessionId)}
+                  >
+                    {issue === 'removed' ? 'העלה שוב' : 'בדוק שוב'}
+                  </button>
+                )}
+              </li>
+            )
+          );
+        })}
+        {unusableFiles.map(({ path, status }) => (
+          <li key={path}>
+            <h3>קובץ במאגר שלא נטען</h3>
+            <p>
+              {status === 'unsupported'
+                ? 'הקובץ נוצר בגרסה חדשה יותר של האפליקציה. רענן את הדף כדי לעדכן.'
+                : 'התוכן של הקובץ לא תקין, ולכן הוא לא מוצג. הקובץ במאגר לא שונה.'}
+            </p>
+            <p className="sync__path" dir="ltr">
+              {path}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

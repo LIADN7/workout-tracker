@@ -3,8 +3,10 @@ import { registerServiceWorker } from './registerServiceWorker.ts';
 
 function stubServiceWorker() {
   const register = vi.fn(() => Promise.resolve({}));
-  vi.stubGlobal('navigator', { ...navigator, serviceWorker: { register } });
-  return register;
+  const postMessage = vi.fn();
+  const ready = Promise.resolve({ active: { postMessage } });
+  vi.stubGlobal('navigator', { ...navigator, serviceWorker: { register, ready } });
+  return { register, postMessage };
 }
 
 describe('registerServiceWorker', () => {
@@ -15,7 +17,7 @@ describe('registerServiceWorker', () => {
 
   it('does nothing outside production builds', () => {
     vi.stubEnv('PROD', false);
-    const register = stubServiceWorker();
+    const { register } = stubServiceWorker();
     registerServiceWorker();
     expect(register).not.toHaveBeenCalled();
   });
@@ -29,12 +31,21 @@ describe('registerServiceWorker', () => {
   it('registers sw.js scoped to the base path in production', () => {
     vi.stubEnv('PROD', true);
     vi.stubEnv('BASE_URL', '/workout-tracker/');
-    const register = stubServiceWorker();
+    const { register } = stubServiceWorker();
     registerServiceWorker();
     expect(register).toHaveBeenCalledWith('/workout-tracker/sw.js', {
       scope: '/workout-tracker/',
       updateViaCache: 'none',
     });
+  });
+
+  it('asks the active worker to make exercise images available offline', async () => {
+    vi.stubEnv('PROD', true);
+    const { postMessage } = stubServiceWorker();
+    registerServiceWorker();
+    await vi.waitFor(() =>
+      expect(postMessage).toHaveBeenCalledWith({ type: 'cache-exercise-images' }),
+    );
   });
 
   it('logs registration failures instead of throwing', async () => {
