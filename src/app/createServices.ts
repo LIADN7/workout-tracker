@@ -1,3 +1,4 @@
+import { BackupService } from '../application/backupService.ts';
 import { HistoryService } from '../application/historyService.ts';
 import { RestTimerService } from '../application/restTimerService.ts';
 import { WorkoutService } from '../application/workoutService.ts';
@@ -36,8 +37,9 @@ export function createServices(platform: Partial<Platform> = {}): Services {
   const store = new IndexedDbWorkoutStore(database);
   const history = new HistoryService(store);
   const session = new TokenSession();
+  const syncStore = new IndexedDbSyncStore(database);
   const sync = new SyncService({
-    store: new IndexedDbSyncStore(database),
+    store: syncStore,
     remote: new GitHubStore(session, { fetch, now }),
     session,
     onImported: () => history.reload(),
@@ -64,6 +66,16 @@ export function createServices(platform: Partial<Platform> = {}): Services {
       now,
     }),
     sync,
+    backup: new BackupService({
+      store,
+      history,
+      notSynchronized: async () =>
+        new Set((await syncStore.load()).outbox.map((entry) => entry.sessionId)),
+      // Reads the bookkeeping again and uploads the restored workouts if connected.
+      onRestored: () => void sync.resumed(),
+      now,
+      timeZone,
+    }),
     now,
     timeZone,
   };
