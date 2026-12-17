@@ -7,16 +7,48 @@ the private repository. Everything else is lost when the browser's data for the 
 
 | Event                                                      | Synchronized workouts | Not synchronized workouts | Active workout |
 | ---------------------------------------------------------- | --------------------- | ------------------------- | -------------- |
-| Page reload, crash, closed tab, app update                 | Kept                  | Kept                      | Kept           |
+| Page reload, crash, closed tab, app update                 | Kept                  | Kept                      | Kept (\*)      |
 | Clearing the site data or the browser's storage            | In the repository     | **Lost** without a backup | **Lost**       |
 | Safari removing data of a site unused for about seven days | In the repository     | **Lost** without a backup | **Lost**       |
 | Private/incognito window closed                            | In the repository     | **Lost** without a backup | **Lost**       |
 | Lost or broken phone                                       | In the repository     | **Lost** without a backup | **Lost**       |
 | A file deleted in the repository                           | Local copy kept       | –                         | –              |
 
-Every change is saved within milliseconds, but asynchronously: an edit made in the instant before
-the page is killed (reload, closing the tab, the phone ending the app) can be lost. Once the next
-screen update has happened it is stored.
+(\*) Except a change made in the few milliseconds before the page ends, see below.
+
+### Saving the active workout
+
+Every change is shown at once and written to IndexedDB right away, one save at a time; changes that
+arrive during a save are written together by the next one, so quick consecutive edits all end up
+stored. Write transactions ask for strict durability, so a write counts as done only once the
+browser reports it on disk (browsers without that option ignore it).
+
+- **Status:** the workout header shows **נשמר במכשיר** only after the transaction with the latest
+  change has committed. While a save takes longer than 400 ms it shows **שומר…**; if it fails it
+  shows **לא נשמר** with an error that says not to close the page. The next change, or leaving the
+  screen, retries the save.
+- **Finishing** waits for every pending save and stores the workout as it is on screen.
+- **Leaving the workout screen** with the back link waits for pending saves. If the change still
+  cannot be stored, the screen stays, with the error, instead of leaving it behind.
+- **Closing or reloading** while a workout change or a timer change is being written makes the
+  browser ask for confirmation (the `beforeunload` prompt). The listener exists only during such a
+  write.
+
+**What cannot be prevented.** A write is lost if the page is ended before IndexedDB has committed
+it, which normally takes a few milliseconds:
+
+- the phone or the browser killing the page (low memory, swiping the app away, a crash, the battery
+  running out); no page code runs then;
+- a reload or close where the browser does not show the prompt: mobile browsers often skip it
+  (Safari on iOS does not support it), and desktop browsers show it only after the user has
+  interacted with the page.
+
+Only the very last change can be affected, and the screen never shows **נשמר במכשיר** for it. A
+completed workout is written in one transaction together with its synchronization record, so it is
+either stored completely or not at all; in the second case the stored draft is still active and can
+be finished again. The rest timer is a convenience: losing its last change resets it to the
+previous state, nothing more. These behaviours are covered by unit tests that hold storage writes
+until released, not by timing.
 
 The app asks the browser for persistent storage when the first workout starts; browsers may
 refuse. Workouts reach the repository only while the app is open and connected.

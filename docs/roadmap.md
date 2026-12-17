@@ -38,8 +38,14 @@ Done:
   their visible text.
 - Added a manual backup file and a restore that only adds workouts
   ([backup-and-recovery.md](backup-and-recovery.md)).
-- Investigated authentication alternatives ([authentication-options.md](authentication-options.md));
-  nothing changed.
+- Investigated authentication alternatives ([authentication-options.md](authentication-options.md))
+  and, after the owner's approval, implemented option B: a token form that password managers can
+  save and fill, and a token link pre-filled with GitHub's documented parameters. The token is
+  still held in memory only.
+- Persistence: the workout header says **נשמר במכשיר** only after IndexedDB has committed the
+  latest change; leaving the workout screen and finishing wait for pending saves; the browser asks
+  before closing during a write; write transactions request strict durability
+  ([backup-and-recovery.md](backup-and-recovery.md#saving-the-active-workout)).
 
 Open until the owner has done it:
 
@@ -47,7 +53,7 @@ Open until the owner has done it:
 - Run the [live test](synchronization.md#live-test-for-the-owner) with a real token. Until then,
   synchronization is verified against a mock only.
 - Use the app on a real phone (Android and/or iPhone) during a real workout.
-- Decide on the authentication recommendation.
+- Check on the phone that the password manager offers to save the token and fills it.
 
 UX opportunities found in Batch 5, not implemented because they change how a workout is run:
 

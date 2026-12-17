@@ -42,13 +42,13 @@ researched again.
 
 | Approach                                  | Feasible    | Daily use on the phone                      | Security trade-off                                                                                      | Effort | External infrastructure | Recommendation                               |
 | ----------------------------------------- | ----------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------ | ----------------------- | -------------------------------------------- |
-| A. Memory-only PAT (current)              | Yes         | Paste the token after every full reload     | Smallest exposure: gone on reload; nothing at rest in the origin                                        | None   | None                    | Keep as the default                          |
-| B. Password manager autofill              | Yes         | Tap the autofill suggestion, then **התחבר** | Token at rest in the browser/OS password store, outside the shared origin; same in-page exposure as A   | Small  | None                    | **Recommended**                              |
+| A. Memory-only PAT (kept)                 | Yes         | Paste the token after every full reload     | Smallest exposure: gone on reload; nothing at rest in the origin                                        | None   | None                    | Keep as the default                          |
+| B. Password manager autofill              | Yes         | Tap the autofill suggestion, then **התחבר** | Token at rest in the browser/OS password store, outside the shared origin; same in-page exposure as A   | Small  | None                    | **Implemented** (Batch 5)                    |
 | C. "Remember this device" (stored PAT)    | Yes         | None after the first connection             | Token at rest in the shared origin; readable at any time by script in any `liadn7.github.io` page       | Small  | None                    | Only with safeguards and owner acceptance    |
 | D. Local vault, passphrase-encrypted      | Yes         | Type a passphrase after every reload        | Protects at rest only as well as the passphrase; no protection once unlocked; little better UX than B   | Medium | None                    | Not recommended                              |
 | E. Passkey (WebAuthn PRF) encrypted vault | Conditional | Fingerprint or face after every reload      | Protects at rest; not authentication (no server); the shared RP ID lets other Pages projects ask for it | High   | None                    | Not now; revisit if C is wanted without risk |
 | F. GitHub OAuth App / GitHub App / device | **No**      | –                                           | –                                                                                                       | –      | Would need a proxy      | Not possible within the constraints          |
-| G. PAT prefill link; own custom domain    | Yes         | Easier token rotation; separate origin      | Prefill changes nothing at rest. A custom domain removes the shared-origin risk of C and E              | Small  | A domain name (DNS)     | Prefill link: yes. Domain: owner's choice    |
+| G. PAT prefill link; own custom domain    | Yes         | Easier token rotation; separate origin      | Prefill changes nothing at rest. A custom domain removes the shared-origin risk of C and E              | Small  | A domain name (DNS)     | Prefill link: implemented. Domain: owner's   |
 
 ## Details per option
 
@@ -76,7 +76,8 @@ in the token field.
   hidden, with a fixed value such as `workout-tracker-data`), the token field with
   `autocomplete="current-password"`, and a signal that the form was submitted successfully (in a
   single-page app: remove the form or change the history entry after the connection works).
-  Today the field has `autocomplete="off"`, which asks managers not to offer saving.
+  **Implemented in Batch 5** this way: the username is a visible read-only field with the value
+  `workout-tracker-data`, and the form disappears once the connection works.
   ([web.dev sign-in forms](https://web.dev/articles/sign-in-form-best-practices),
   [Apple password AutoFill](https://developer.apple.com/documentation/security/enabling-password-autofill-on-an-html-input-element))
 - **Daily use:** after a reload, tap the field, accept the suggestion (often with biometrics), tap
@@ -204,5 +205,10 @@ that secret can encrypt the token stored in IndexedDB.
 4. **Do not pursue D, E or F** now: D and E add complexity without fixing the main risk (script in
    the page), and F is impossible without a server.
 
-None of this is implemented. The owner's decision is needed before any change to the token form,
-token storage or the app's origin.
+**Status (Batch 5, approved by the owner):** B and the prefill link are implemented. The prefill
+uses GitHub's documented parameters `name`, `description`, `target_name`, `expires_in` (1–366 or
+`none`; the app uses 90) and one parameter per permission (`contents=write`, `metadata=read`).
+GitHub documents no parameter for choosing repositories, so the app tells the user, in bold, to
+select `workout-tracker-data` only. The token is still held in memory only; nothing from C, D, E or
+F is implemented. Password-manager behaviour has not been verified on a real phone; see
+[synchronization.md](synchronization.md#2-connect) for the per-browser notes.

@@ -145,11 +145,13 @@ limitation of that pane, not of the site.
 1. The `CI` run on the merge commit succeeds, then `Deploy` runs and succeeds.
 2. <https://liadn7.github.io/workout-tracker/#/settings> shows the card **גיבוי ושחזור**. A page that
    was already open shows it after one reload.
-3. On a phone: start a workout, complete sets, use the timer with sound, refresh, continue, finish.
+3. On a phone: start a workout, complete sets (the header shows **נשמר במכשיר**), use the timer
+   with sound, refresh, continue, finish.
 4. Airplane mode and reload: the app, the illustrations and the history are still there.
 5. Download a backup on the phone and check that the file can be found (Files app on iOS,
    Downloads on Android).
-6. The [live synchronization test](synchronization.md#live-test-for-the-owner).
+6. The [live synchronization test](synchronization.md#live-test-for-the-owner), including the
+   password-manager check in its step 2.
 
 **Rolling back:** revert the merge with a pull request. Batch 5 adds no database migration, so the
 previous version reads the same data; workouts restored from a backup are ordinary records.

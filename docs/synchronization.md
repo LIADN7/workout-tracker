@@ -14,7 +14,11 @@ function except synchronization works without a connection, an account or a toke
 
 ### 1. Create a token
 
-Open <https://github.com/settings/personal-access-tokens/new> (fine-grained token) and choose:
+In Settings → **איך יוצרים אסימון**, open the link **יצירת אסימון fine-grained ב־GitHub**. It
+opens GitHub's new fine-grained token page with the name, owner, a 90-day expiry and the permissions
+already filled in, using GitHub's documented template parameters (`name`, `description`,
+`target_name`, `expires_in`, `contents=write`, `metadata=read`). GitHub has no parameter for the
+repository selection, so **choose the repository yourself**. Check every field:
 
 | Field             | Value                                                               |
 | ----------------- | ------------------------------------------------------------------- |
@@ -32,7 +36,28 @@ repository is private and that its files are readable. A missing _write_ permiss
 noticed at the first upload and is then explained on the same screen.
 
 The token stays in memory until the page is closed or reloaded and has to be entered again then. This
-is deliberate, see [security.md](security.md). A password manager is a good place to keep it.
+is deliberate, see [security.md](security.md).
+
+The form is a sign-in form that browser password managers recognize: a read-only "username" with the
+repository name `workout-tracker-data` and the token as the password (`autocomplete="username"` and
+`"current-password"`). When the browser offers to save the password after connecting, accept. Next
+time, tap the token field, choose the saved entry and tap **התחבר**: the app never connects by itself.
+If the browser does not offer to save, add the entry by hand in the password manager for
+`liadn7.github.io` (username `workout-tracker-data`, password: the token). Behaviour by browser:
+
+| Browser                        | Offers to save after connecting  | Fills on the next visit      |
+| ------------------------------ | -------------------------------- | ---------------------------- |
+| Chrome (Android, desktop)      | Expected (heuristics, see below) | Expected                     |
+| Safari (iOS, macOS)            | Expected (heuristics, see below) | Expected, above the keyboard |
+| Firefox (Android, desktop)     | Expected (heuristics, see below) | Expected                     |
+| Other password managers (apps) | Depends on the app               | Depends on the app           |
+
+"Expected" means the form follows the documented conventions; it has **not been verified on a real
+phone or in a real browser's password manager**. Save prompts in single-page apps depend on each
+browser's heuristics (the form submits without leaving the page and then disappears on success),
+and automated browsers used for testing have no password manager. Every saved entry is for
+`liadn7.github.io`, which all of the account's Pages sites share: a password manager would offer it
+on any of them, though no other site can read it without your tap.
 
 ### 3. Disconnect
 
@@ -124,11 +149,13 @@ other GitHub credential to imitate the app.
 You need the live site on a phone (device A) and a second browser or browser profile (device B).
 Allow about 15 minutes plus the workout.
 
-1. **Token.** Create a fine-grained token as described under [Connecting](#connecting): owner
-   `LIADN7`, only `workout-tracker-data`, Contents **Read and write**, an expiry you accept (for
-   example 90 days). Save it in your password manager.
+1. **Token.** Create a fine-grained token with the link in the app, as described under
+   [Connecting](#connecting): owner `LIADN7`, **only `workout-tracker-data`**, Contents **Read and
+   write**, 90 days or an expiry you accept.
 2. **Connect A.** Open <https://liadn7.github.io/workout-tracker/#/settings>, paste the token,
-   **התחבר**. Expected: **מחובר**, no red message.
+   **התחבר**. Expected: **מחובר**, no red message. If the browser offers to save the password,
+   accept; reload, tap the token field and check that the saved token is offered and that nothing
+   happens before you tap **התחבר**. Note which browser did or did not offer it.
 3. **Repository check.** Still on that screen, nothing should be listed under "דורש תשומת לב".
 4. **Workout.** Do a real workout you want to keep (or a short real one), record a few weights, and
    finish it.

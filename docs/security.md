@@ -20,7 +20,11 @@
 - It leaves the page only as the `Authorization` header of requests to
   `https://api.github.com/repos/LIADN7/workout-tracker-data`. The address is fixed in the code, and
   redirects are not followed.
-- The input is masked, has no field name and is cleared as soon as it is submitted.
+- The input is masked, has no field name and is cleared as soon as it is submitted. It is marked as
+  a password (`autocomplete="current-password"`, with a read-only `username` field naming the
+  repository) so that the browser's password manager can keep it outside the app; the app itself
+  stores nothing and never connects without a tap on **התחבר**. A saved entry belongs to the shared
+  origin `liadn7.github.io`; the password manager fills it only when the user chooses it.
 - A 401 answer, **התנתק** and closing the page remove it.
 - The app refuses to connect if the data repository is public.
 - An end-to-end test searches all browser storage, caches, requests, console output and the page for
@@ -31,10 +35,10 @@ from a compromised dependency or browser extension. A short expiry and access to
 limit the damage. The app cannot see how far a fine-grained token reaches, so that part is up to the
 person who creates it.
 
-Alternatives that avoid entering the token after every reload (password-manager autofill, storing
-it on the device, passkeys, OAuth) were investigated in Batch 5:
-[authentication-options.md](authentication-options.md). None is implemented; each needs the
-owner's decision.
+Alternatives that avoid entering the token after every reload were investigated in Batch 5:
+[authentication-options.md](authentication-options.md). Password-manager autofill (option B) and
+the pre-filled token link are implemented. Storing the token in the app, passkeys and OAuth are not;
+each needs the owner's decision.
 
 ## Data
 

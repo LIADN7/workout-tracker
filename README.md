@@ -14,8 +14,8 @@ GitHub repository.
 ## Status
 
 Batches 1 to 4 (foundation, programme, workout experience, storage and synchronization) are merged
-and live. Batch 5 (production validation, fixes, backup and restore, authentication investigation)
-is on `batch/05-validation-polish` and waits for the owner's review. Synchronization is tested
+and live. Batch 5 (production validation, fixes, backup and restore, save status, password-manager-friendly
+token form) is on `batch/05-validation-polish` and waits for the owner's review. Synchronization is tested
 against a mock of the GitHub API only; the first run against the real repository is a
 [manual step for the owner](docs/synchronization.md#live-test-for-the-owner). Details:
 [docs/roadmap.md](docs/roadmap.md).
@@ -59,7 +59,7 @@ only runtime dependency.
   restore rules
 - [docs/security.md](docs/security.md): no-secrets policy, authentication decision, merge policy
 - [docs/authentication-options.md](docs/authentication-options.md): alternatives to entering the
-  token after every reload (investigation, not implemented)
+  token after every reload (option B implemented, the others not)
 - [AGENTS.md](AGENTS.md): rules for agents and contributors
 
 ## Requirements
