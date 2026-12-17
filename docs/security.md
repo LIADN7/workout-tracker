@@ -31,6 +31,11 @@ from a compromised dependency or browser extension. A short expiry and access to
 limit the damage. The app cannot see how far a fine-grained token reaches, so that part is up to the
 person who creates it.
 
+Alternatives that avoid entering the token after every reload (password-manager autofill, storing
+it on the device, passkeys, OAuth) were investigated in Batch 5:
+[authentication-options.md](authentication-options.md). None is implemented; each needs the
+owner's decision.
+
 ## Data
 
 - JSON from GitHub and records from IndexedDB are validated completely before use. Text is rendered
@@ -38,6 +43,9 @@ person who creates it.
 - Workouts stay in the browser and, if connected, in the private repository. There is no analytics or
   any other service.
 - Local data is not encrypted. Anyone with access to the unlocked device and browser can read it.
+- A backup file ([backup-and-recovery.md](backup-and-recovery.md)) contains the workouts in plain
+  JSON and nothing else: no token, settings or bookkeeping. It is created locally and sent nowhere.
+  Restoring validates every record and never replaces or deletes one.
 
 ## Browser and deployment security
 

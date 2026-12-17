@@ -67,19 +67,23 @@ Behaviour:
 
 ## What was validated, and where
 
-| Check                                                                      | Where it is verified                         |
-| -------------------------------------------------------------------------- | -------------------------------------------- |
-| Production build serves correctly under `/workout-tracker/`                | Local + CI (Playwright, `vite preview`)      |
-| Service worker registers with the correct scope                            | Local + CI (Playwright, own static server)   |
-| Offline reload after the first online visit (server really stopped)        | Local + CI                                   |
-| Static assets and CSS load offline; no console errors                      | Local + CI, desktop and mobile (Pixel 7)     |
-| Cross-origin API request with `Authorization` is not intercepted/cached    | Local + CI                                   |
-| Update: new version replaces the old cache, new HTML shown, still offline  | Local + CI                                   |
-| Worker routing rules (unit tests with fakes)                               | Vitest                                       |
-| Deployment workflow runs and publishes; site identical to the `main` build | Live, 2026-12-16 (Batch 1)                   |
-| Live URL, asset paths, offline reload on the live site                     | Live, 2026-12-16 (Batch 1, desktop Chromium) |
-| **Batches 2 to 4 on the live site, on a real phone**                       | **Open: only after the owner merges**        |
-| **Synchronization with the real repository**                               | **Open: needs the owner's token**            |
+| Check                                                                                                                                                                                           | Where it is verified                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Production build serves correctly under `/workout-tracker/`                                                                                                                                     | Local + CI (Playwright, `vite preview`)                                                                             |
+| Service worker registers with the correct scope                                                                                                                                                 | Local + CI (Playwright, own static server)                                                                          |
+| Offline reload after the first online visit (server really stopped)                                                                                                                             | Local + CI                                                                                                          |
+| Static assets and CSS load offline; no console errors                                                                                                                                           | Local + CI, desktop and mobile (Pixel 7)                                                                            |
+| Cross-origin API request with `Authorization` is not intercepted/cached                                                                                                                         | Local + CI                                                                                                          |
+| Update: new version replaces the old cache, new HTML shown, still offline                                                                                                                       | Local + CI                                                                                                          |
+| Worker routing rules (unit tests with fakes)                                                                                                                                                    | Vitest                                                                                                              |
+| Deployment workflow runs and publishes; site identical to the `main` build                                                                                                                      | Live, 2026-12-16 (Batch 1)                                                                                          |
+| Live URL, asset paths, offline reload on the live site                                                                                                                                          | Live, 2026-12-16 (Batch 1, desktop Chromium)                                                                        |
+| Deployed commit = merge commit of PR #2 (`fc0f81a`); live `sw.js` precache list identical to the local build of `main`                                                                          | Live, 2026-12-17 (Batch 5)                                                                                          |
+| All 46 precached and media URLs answer 200 on the live site                                                                                                                                     | Live, 2026-12-17 (Batch 5)                                                                                          |
+| MVP (not the Batch 1 shell), RTL, base path, SW registered and controlling, both caches filled, offline reload, draft kept across reload and offline, no horizontal overflow, no console errors | Live, 2026-12-17: Playwright Chromium (desktop, Pixel 7 emulation), Firefox (desktop), WebKit (iPhone 14 emulation) |
+| Upgrade from the files live on 2026-12-17 to the Batch 5 build: old shell cache replaced, media cache kept, completed and active workouts kept, offline afterwards                              | Local (copy of the live files, own server), Chromium, 2026-12-17                                                    |
+| **Batches 2 to 5 on a real phone (Android Chrome, iPhone Safari)**                                                                                                                              | **Open: owner**                                                                                                     |
+| **Synchronization with the real repository**                                                                                                                                                    | **Open: owner's [live test](synchronization.md#live-test-for-the-owner)**                                           |
 
 Local validation uses the production build, never the dev server.
 
@@ -114,15 +118,23 @@ from merging a pull request with those credentials. The no-agent-merge rule is a
 builds from being merged. A separate machine account or a fine-grained token without merge
 permission would be needed for a technical guarantee; that is not proposed here.
 
-## Checklist after merging Batches 2 to 4
+Emulation is not a physical device: touch, the on-screen keyboard, sound, background throttling,
+download handling and storage eviction were not tested on a real phone.
+
+The Claude desktop app's built-in browser pane refuses every service worker registration on the
+live site, including for a non-existent script, while Playwright's browsers register it. This is a
+limitation of that pane, not of the site.
+
+## Checklist after merging Batch 5
 
 1. The `CI` run on the merge commit succeeds, then `Deploy` runs and succeeds.
-2. <https://liadn7.github.io/workout-tracker/> shows the three workouts. A browser that had the old
-   version open shows the new one after a reload.
+2. <https://liadn7.github.io/workout-tracker/#/settings> shows the card **גיבוי ושחזור**. A page that
+   was already open shows it after one reload.
 3. On a phone: start a workout, complete sets, use the timer with sound, refresh, continue, finish.
 4. Airplane mode and reload: the app, the illustrations and the history are still there.
-5. The [first live synchronization test](synchronization.md#first-live-test).
+5. Download a backup on the phone and check that the file can be found (Files app on iOS,
+   Downloads on Android).
+6. The [live synchronization test](synchronization.md#live-test-for-the-owner).
 
-**Rolling back:** revert the merge with a pull request. The database is then newer than the old code
-expects; the Batch 1 version does not use it, so nothing is lost and a later version continues with
-the data.
+**Rolling back:** revert the merge with a pull request. Batch 5 adds no database migration, so the
+previous version reads the same data; workouts restored from a backup are ordinary records.

@@ -24,8 +24,8 @@ features, abstractions or dependencies that the current batch does not require.
 ## Workflow
 
 Work is organised into batches on an integration branch (`batch/...`), each ending in one central pull
-request. Batch 1 is merged. Batches 2 to 4 share `batch/02-04-workout-mvp`; the owner approved working
-through them without a stop in between. See `docs/roadmap.md` for the current status.
+request. Batches 1 to 4 are merged. Batch 5 is on `batch/05-validation-polish`. See
+`docs/roadmap.md` for the current status.
 
 For every batch or sub-batch:
 
@@ -98,6 +98,11 @@ npm run verify
 
 `verify` runs the format check, ESLint, the type check, the Vitest tests, the production build and the
 Playwright end-to-end tests (which run against the production build in `dist/`). The first
-end-to-end run needs `npx playwright install chromium`.
+end-to-end run needs `npx playwright install chromium`, and again whenever `@playwright/test` is
+updated.
+
+A running `npm run dev` or `vite preview` locks files in `node_modules` on Windows, so `npm ci` fails
+half-way and leaves `node_modules` incomplete. Stop such processes first; never stop a server that
+you did not start.
 
 See `docs/architecture.md` for the source layout and the layer dependency rules.

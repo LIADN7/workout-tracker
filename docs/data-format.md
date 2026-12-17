@@ -110,6 +110,9 @@ LIADN7/workout-tracker-data (private, default branch)
 - Files outside `sessions/` and files that do not end in `.json` are ignored.
 - A file is accepted only if it validates **and** lies at the path that its own content implies.
 
+**Backup files** wrap completed workouts in this format in a small versioned envelope; see
+[backup-and-recovery.md](backup-and-recovery.md#file-format-backupversion-1).
+
 **Changing the workout schema.** Increase `SESSION_SCHEMA_VERSION`, keep the old decoder and convert
 old records when reading. A file with a newer version than the app knows is reported as "created by a
 newer version", left untouched and examined again after an app update.
