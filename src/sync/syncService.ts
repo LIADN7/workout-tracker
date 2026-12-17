@@ -35,6 +35,12 @@ export type SyncState = {
   loaded: boolean;
   /** Workouts that are not confirmed in the repository, by id. */
   outbox: ReadonlyMap<string, OutboxEntry>;
+  /**
+   * Workouts that the repository is known to hold exactly, by id. Only these may be shown as
+   * synchronized: a workout in neither set (for example one that reached the history before the
+   * bookkeeping was read again) is treated as not synchronized.
+   */
+  confirmed: ReadonlySet<string>;
   /** Repository files that this version cannot use. */
   unusableFiles: readonly KnownFile[];
 };
@@ -64,6 +70,7 @@ export class SyncService {
     lastSyncAt: null,
     loaded: false,
     outbox: new Map(),
+    confirmed: new Set(),
     unusableFiles: [],
   });
   #connection: AbortController | null = null;
@@ -84,6 +91,11 @@ export class SyncService {
         // Storage works again.
         problem: problem?.kind === 'local-storage' ? null : problem,
         outbox: new Map(outbox.map((entry) => [entry.sessionId, entry])),
+        confirmed: new Set(
+          files.flatMap(({ status, sessionId }) =>
+            status === 'imported' && sessionId !== null ? [sessionId] : [],
+          ),
+        ),
         unusableFiles: files.filter(
           ({ status }) => status === 'malformed' || status === 'unsupported',
         ),
