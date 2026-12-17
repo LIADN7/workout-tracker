@@ -14,6 +14,10 @@ the private repository. Everything else is lost when the browser's data for the 
 | Lost or broken phone                                       | In the repository     | **Lost** without a backup | **Lost**       |
 | A file deleted in the repository                           | Local copy kept       | –                         | –              |
 
+Every change is saved within milliseconds, but asynchronously: an edit made in the instant before
+the page is killed (reload, closing the tab, the phone ending the app) can be lost. Once the next
+screen update has happened it is stored.
+
 The app asks the browser for persistent storage when the first workout starts; browsers may
 refuse. Workouts reach the repository only while the app is open and connected.
 

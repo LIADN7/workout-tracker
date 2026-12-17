@@ -121,6 +121,21 @@ permission would be needed for a technical guarantee; that is not proposed here.
 Emulation is not a physical device: touch, the on-screen keyboard, sound, background throttling,
 download handling and storage eviction were not tested on a real phone.
 
+**Other engines in the end-to-end suite.** The suite targets Chromium. A one-off run with
+Playwright's Firefox and WebKit (iPhone 14 emulation) on 2026-12-17 found no application defect,
+but it cannot be added as is:
+
+- In WebKit, requests from a page that the service worker controls bypass Playwright's request
+  routing, so the GitHub mock is not used: those requests reached the real API with the fake test
+  token and were refused (401). A direct probe showed that WebKit, Firefox and Chromium all send
+  the `Authorization` header to a cross-origin server. Running these tests in WebKit would need
+  the worker blocked for them.
+- In Firefox, the axe analysis hung inside `page.evaluate` until the test timeout; the app steps
+  before it (including the backup download and restore preview) passed.
+- One WebKit run lost the last set detail typed immediately before a reload on a heavily loaded
+  machine; it did not reproduce in 18 further attempts (see the note in
+  [backup-and-recovery.md](backup-and-recovery.md#what-can-lose-data)).
+
 The Claude desktop app's built-in browser pane refuses every service worker registration on the
 live site, including for a non-existent script, while Playwright's browsers register it. This is a
 limitation of that pane, not of the site.
