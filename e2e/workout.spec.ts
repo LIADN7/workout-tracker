@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   BASE_PATH,
   exerciseCard,
@@ -112,6 +112,9 @@ test.describe('rest timer', () => {
     await timer.getByRole('button', { name: 'הפחת 15 שניות' }).click();
     await expect(clock).toHaveText('1:20');
 
+    // Saving is not awaited by the buttons; reload only once the last tap is stored, as a person
+    // would not refresh within the same few milliseconds.
+    await expect.poll(() => storedTimerRemainingMs(page)).toBe(80_000);
     await page.reload();
     await page.clock.runFor(20_000);
     await expect(clock).toHaveText('1:00');
@@ -125,3 +128,33 @@ test.describe('rest timer', () => {
     await expect(timer.getByRole('status')).toHaveText('המנוחה הסתיימה');
   });
 });
+
+/** Milliseconds left on the rest timer as stored in IndexedDB, by the page's (fake) clock. */
+function storedTimerRemainingMs(page: Page): Promise<number | null> {
+  return page.evaluate(
+    () =>
+      new Promise<number | null>((resolve, reject) => {
+        const open = indexedDB.open('workout-tracker');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const database = open.result;
+          const get = database
+            .transaction('preferences')
+            .objectStore('preferences')
+            .get('restTimer');
+          get.onerror = () => reject(get.error);
+          get.onsuccess = () => {
+            database.close();
+            const timer = (
+              get.result as { value?: { status?: string; endsAt?: number } } | undefined
+            )?.value;
+            resolve(
+              timer?.status === 'running' && timer.endsAt !== undefined
+                ? timer.endsAt - Date.now()
+                : null,
+            );
+          };
+        };
+      }),
+  );
+}
