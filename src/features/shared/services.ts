@@ -1,4 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
+import type { BackupService } from '../../application/backupService.ts';
 import type { HistoryService } from '../../application/historyService.ts';
 import type { Observable } from '../../application/observable.ts';
 import type { RestTimerService } from '../../application/restTimerService.ts';
@@ -15,6 +16,7 @@ export type Services = {
   history: HistoryService;
   timer: RestTimerService;
   sync: SyncService;
+  backup: BackupService;
   now: () => number;
   timeZone: () => string;
 };

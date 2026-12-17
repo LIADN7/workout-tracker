@@ -1,3 +1,4 @@
+import { BackupService } from '../application/backupService.ts';
 import { HistoryService } from '../application/historyService.ts';
 import { RestTimerService } from '../application/restTimerService.ts';
 import { WorkoutService } from '../application/workoutService.ts';
@@ -11,6 +12,7 @@ import { GitHubStore } from '../data/remote/gitHubStore.ts';
 import type { Services } from '../features/shared/services.ts';
 import { WebAudioChime, type Chime } from '../platform/chime.ts';
 import { requestPersistentStorage } from '../platform/persistentStorage.ts';
+import { createUnloadGuard } from '../platform/unloadGuard.ts';
 import { SyncService } from '../sync/syncService.ts';
 
 /** Browser facilities that tests replace. */
@@ -36,8 +38,9 @@ export function createServices(platform: Partial<Platform> = {}): Services {
   const store = new IndexedDbWorkoutStore(database);
   const history = new HistoryService(store);
   const session = new TokenSession();
+  const syncStore = new IndexedDbSyncStore(database);
   const sync = new SyncService({
-    store: new IndexedDbSyncStore(database),
+    store: syncStore,
     remote: new GitHubStore(session, { fetch, now }),
     session,
     onImported: () => history.reload(),
@@ -64,6 +67,16 @@ export function createServices(platform: Partial<Platform> = {}): Services {
       now,
     }),
     sync,
+    backup: new BackupService({
+      store,
+      history,
+      notSynchronized: async () =>
+        new Set((await syncStore.load()).outbox.map((entry) => entry.sessionId)),
+      // Reads the bookkeeping again and uploads the restored workouts if connected.
+      onRestored: () => void sync.resumed(),
+      now,
+      timeZone,
+    }),
     now,
     timeZone,
   };
@@ -76,6 +89,13 @@ export function startServices({ workout, history, timer, sync }: Services): void
   void timer.load();
   void sync.load();
   window.addEventListener('online', () => void sync.online());
+
+  // Leaving the page while a change is still being written could lose it: ask first.
+  const guard = createUnloadGuard();
+  const updateGuard = () => guard(workout.hasUnsavedChanges() || timer.pendingWrites.get() > 0);
+  workout.state.subscribe(updateGuard);
+  timer.pendingWrites.subscribe(updateGuard);
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     timer.tick();

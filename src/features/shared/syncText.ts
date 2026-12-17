@@ -19,9 +19,12 @@ const ISSUE_LABEL: Record<OutboxIssue, string> = {
 /** Where one completed workout is stored right now. */
 export function sessionSync(sessionId: string, sync: SyncState): SessionSync {
   const entry = sync.outbox.get(sessionId);
-  if (!entry) return { status: 'synced', label: 'מסונכרן', icon: 'cloudCheck' };
-  if (entry.issue) {
+  if (entry?.issue) {
     return { status: entry.issue, label: ISSUE_LABEL[entry.issue], icon: 'alert' };
+  }
+  // Synchronized only with proof. Without any record the workout is treated as waiting.
+  if (!entry && sync.confirmed.has(sessionId)) {
+    return { status: 'synced', label: 'מסונכרן', icon: 'cloudCheck' };
   }
   return sync.connection === 'connected'
     ? { status: 'pending', label: 'ממתין לסנכרון', icon: 'cloudUp' }

@@ -3,16 +3,22 @@
 The app is local first. Every workout is saved on the device before anything else happens, and every
 function except synchronization works without a connection, an account or a token.
 
-> **Verification status.** Everything here is tested against a mock of the GitHub API. The API
-> behaviour it relies on was checked live in Batch 0, and CORS, ETag and 304 handling were checked
-> in a browser without a token. The app itself has **not** yet been run against the real private
-> repository with a real token. See [First live test](#first-live-test).
+> **Verification status (2026-12-17, Batch 5).** Everything here is tested against a **mock** of
+> the GitHub API (`src/test/fakeGitHub.ts`), in unit, integration and end-to-end tests. The API
+> behaviour the mock follows was checked live in Batch 0, and CORS, ETag and 304 handling were
+> checked in a browser without a token. The deployed app has **not** yet been run against the real
+> private repository with a real token: that is the owner's
+> [live test](#live-test-for-the-owner).
 
 ## Connecting
 
 ### 1. Create a token
 
-Open <https://github.com/settings/personal-access-tokens/new> (fine-grained token) and choose:
+In Settings → **איך יוצרים אסימון**, open the link **יצירת אסימון fine-grained ב־GitHub**. It
+opens GitHub's new fine-grained token page with the name, owner, a 90-day expiry and the permissions
+already filled in, using GitHub's documented template parameters (`name`, `description`,
+`target_name`, `expires_in`, `contents=write`, `metadata=read`). GitHub has no parameter for the
+repository selection, so **choose the repository yourself**. Check every field:
 
 | Field             | Value                                                               |
 | ----------------- | ------------------------------------------------------------------- |
@@ -30,7 +36,28 @@ repository is private and that its files are readable. A missing _write_ permiss
 noticed at the first upload and is then explained on the same screen.
 
 The token stays in memory until the page is closed or reloaded and has to be entered again then. This
-is deliberate, see [security.md](security.md). A password manager is a good place to keep it.
+is deliberate, see [security.md](security.md).
+
+The form is a sign-in form that browser password managers recognize: a read-only "username" with the
+repository name `workout-tracker-data` and the token as the password (`autocomplete="username"` and
+`"current-password"`). When the browser offers to save the password after connecting, accept. Next
+time, tap the token field, choose the saved entry and tap **התחבר**: the app never connects by itself.
+If the browser does not offer to save, add the entry by hand in the password manager for
+`liadn7.github.io` (username `workout-tracker-data`, password: the token). Behaviour by browser:
+
+| Browser                        | Offers to save after connecting  | Fills on the next visit      |
+| ------------------------------ | -------------------------------- | ---------------------------- |
+| Chrome (Android, desktop)      | Expected (heuristics, see below) | Expected                     |
+| Safari (iOS, macOS)            | Expected (heuristics, see below) | Expected, above the keyboard |
+| Firefox (Android, desktop)     | Expected (heuristics, see below) | Expected                     |
+| Other password managers (apps) | Depends on the app               | Depends on the app           |
+
+"Expected" means the form follows the documented conventions; it has **not been verified on a real
+phone or in a real browser's password manager**. Save prompts in single-page apps depend on each
+browser's heuristics (the form submits without leaving the page and then disappears on success),
+and automated browsers used for testing have no password manager. Every saved entry is for
+`liadn7.github.io`, which all of the account's Pages sites share: a password manager would offer it
+on any of them, though no other site can read it without your tap.
 
 ### 3. Disconnect
 
@@ -57,6 +84,11 @@ something is waiting) and with **סנכרן עכשיו**. A closed app does not 
 | התנגשות עם המאגר (conflict) | The repository holds different content for this workout |
 | לא התקבל במאגר (refused)    | GitHub refused the file                                 |
 | נמחק מהמאגר (removed)       | It was saved before but is gone from the repository     |
+
+"Synchronized" is shown only with proof: a confirmed upload (201), a read-back of identical content
+after 409/422, or a download of that file. A workout without any record, for example one that
+another tab has just finished, counts as waiting. A write whose response was lost stays waiting
+until the next attempt reads the file back.
 
 ## Conflict rules
 
@@ -101,21 +133,52 @@ Waiting workouts are never discarded.
 
 - The browser owns the local data. Clearing site data, private windows and some automatic clean-up
   (Safari may remove the data of a site that was not opened for about seven days) delete workouts
-  that are not synchronized. The app asks for persistent storage, but browsers may decline.
+  that are not synchronized. The app asks for persistent storage, but browsers may decline. A manual
+  backup file protects against this: see [backup-and-recovery.md](backup-and-recovery.md).
 - A device without a token cannot see workouts from other devices.
 - No background synchronization, no editing, deleting or merging of workouts.
 - Two open windows share workouts but not a running timer; each shows the one it started or loaded.
 - The timer cannot alert while the phone is locked or the app is in the background on most phones.
 
-## First live test
+## Live test for the owner
 
-To be done by the owner, after merging:
+Only the owner does this, with a real token entered directly into the deployed app. Never paste the
+token into a chat, an issue, a commit or a notes app. Agents do not take part and do not use any
+other GitHub credential to imitate the app.
 
-1. Create the token as above and connect on the live site.
-2. Finish a short workout. It should show מסונכרן, and one new file should exist below `sessions/` in
-   the private repository.
-3. Connect on a second device: the workout should appear in its history.
-4. Turn on airplane mode on the first device, finish another workout and turn the mode off again with
-   the app still open: it should be uploaded without any further action.
-5. Delete the test files on GitHub if they should not stay. Note that this only flags the local
-   copies (נמחק מהמאגר); they disappear only when the site data is cleared in the browser.
+You need the live site on a phone (device A) and a second browser or browser profile (device B).
+Allow about 15 minutes plus the workout.
+
+1. **Token.** Create a fine-grained token with the link in the app, as described under
+   [Connecting](#connecting): owner `LIADN7`, **only `workout-tracker-data`**, Contents **Read and
+   write**, 90 days or an expiry you accept.
+2. **Connect A.** Open <https://liadn7.github.io/workout-tracker/#/settings>, paste the token,
+   **התחבר**. Expected: **מחובר**, no red message. If the browser offers to save the password,
+   accept; reload, tap the token field and check that the saved token is offered and that nothing
+   happens before you tap **התחבר**. Note which browser did or did not offer it.
+3. **Repository check.** Still on that screen, nothing should be listed under "דורש תשומת לב".
+4. **Workout.** Do a real workout you want to keep (or a short real one), record a few weights, and
+   finish it.
+5. **Upload.** Within a few seconds the summary shows **מסונכרן**, and settings show "סונכרן
+   לאחרונה". If it says **ממתין לסנכרון**, wait or press **סנכרן עכשיו**.
+6. **File exists.** On GitHub, `LIADN7/workout-tracker-data` → `sessions/<year>/<month>/` contains
+   exactly one new file `<id>.json`, added by a commit named `Add sessions/…`.
+7. **Content matches.** Open the file: day, date (`localDate`), weights and completed sets match the
+   workout. To compare the id, download a backup in settings (גיבוי ושחזור) and find the same `id`.
+8. **Device B.** Open the live site there, connect with the same token.
+9. **Retrieved.** B's history shows the workout, marked **מסונכרן**, with the same details.
+10. **No duplicates.** On A and B press **סנכרן עכשיו** a few times, reload A, connect again and
+    synchronize. The folder still contains exactly one file for this workout, and no new commit
+    appeared.
+
+Optional, if you have time:
+
+- **Offline:** on A, airplane mode, finish another workout (it shows **רק במכשיר הזה** or
+  **ממתין לסנכרון**), switch airplane mode off with the app open: it becomes **מסונכרן** without
+  any action.
+- **Revocation:** delete the token on GitHub, then press **סנכרן עכשיו**: the app disconnects with
+  "האסימון כבר לא תקף…" and keeps the workouts as waiting. Create a new token afterwards.
+
+Report the result of each step (passed, or the exact message shown). If you finished a test workout
+you do not want to keep, delete its file on GitHub; the local copy is then flagged **נמחק מהמאגר**
+and stays on the device until the site data is cleared.

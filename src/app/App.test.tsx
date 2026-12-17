@@ -4,6 +4,7 @@ import { toggleSet } from '../domain/activeWorkout.ts';
 import { LocalDatabase } from '../data/local/database.ts';
 import { IndexedDbWorkoutStore } from '../data/local/indexedDbWorkoutStore.ts';
 import { FakeGitHub, TEST_TOKEN } from '../test/fakeGitHub.ts';
+import { holdWrites } from '../test/heldWrites.ts';
 import { createTestServices, uniqueDatabaseName } from '../test/services.ts';
 import { buildDraft, buildSession, START, testId } from '../test/workouts.ts';
 import { serializeSession, sessionPath } from '../domain/session.ts';
@@ -154,6 +155,48 @@ describe('workout flow', () => {
     expect(services.history.sessions).toEqual([]);
   });
 
+  it('says "saved" only once storage confirms it, and leaves only after the save', async () => {
+    const database = new LocalDatabase(uniqueDatabaseName());
+    await open({ database });
+    await startWorkout('A');
+    expect(screen.getByText('נשמר במכשיר')).toBeTruthy();
+
+    const held = holdWrites(database);
+    fireEvent.click(card('לחיצת חזה בישיבה במכונה').getByRole('button', { name: /^סט 1:/ }));
+    expect(screen.queryByText('נשמר במכשיר')).toBeNull();
+    expect(screen.getByText('שומר…')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('link', { name: 'חזרה למסך הראשי' }));
+    await act(() => Promise.resolve());
+    expect(screen.getByRole('button', { name: 'סיום אימון' })).toBeTruthy();
+
+    held.release();
+    expect(await heading('מעקב אימונים')).toBeTruthy();
+    held.restore();
+  });
+
+  it('stays on the workout with an error when the last change cannot be stored', async () => {
+    const database = new LocalDatabase(uniqueDatabaseName());
+    await open({ database });
+    await startWorkout('A');
+    const failure = vi.spyOn(database, 'transaction').mockRejectedValue(new Error('full'));
+    fireEvent.click(card('לחיצת חזה בישיבה במכונה').getByRole('button', { name: /^סט 1:/ }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+
+    const attempts = failure.mock.calls.length;
+    fireEvent.click(screen.getByRole('link', { name: 'חזרה למסך הראשי' }));
+    // Leaving retried the save, which failed again: the workout stays on screen.
+    await vi.waitFor(() => expect(failure.mock.calls.length).toBe(attempts + 1));
+    await act(() => failure.mock.results.at(-1)?.value.catch(() => undefined));
+    expect(screen.getByRole('button', { name: 'סיום אימון' })).toBeTruthy();
+    expect(location.hash).not.toBe('#/');
+    expect(screen.getByText('לא נשמר')).toBeTruthy();
+
+    failure.mockRestore();
+    fireEvent.click(screen.getByRole('link', { name: 'חזרה למסך הראשי' }));
+    expect(await heading('מעקב אימונים')).toBeTruthy();
+  });
+
   it('leads back to a workout in progress instead of starting a second one', async () => {
     const { databaseName } = await open();
     await startWorkout('A');
@@ -282,6 +325,44 @@ describe('synchronization (mocked GitHub)', () => {
     expect(await screen.findByText(/אין אימונים שממתינים לסנכרון/)).toBeTruthy();
     await click('היסטוריה', 'link');
     expect(await screen.findByText('מסונכרן')).toBeTruthy();
+  });
+
+  it('offers the token to password managers as a sign-in form and connects only on request', async () => {
+    const { gitHub } = await open({}, '#/settings');
+    const account = screen.getByLabelText<HTMLInputElement>('מאגר הנתונים');
+    expect(account.getAttribute('autocomplete')).toBe('username');
+    expect(account.value).toBe('workout-tracker-data');
+    expect(account.readOnly).toBe(true);
+    expect(tokenField().getAttribute('autocomplete')).toBe('current-password');
+    expect(tokenField().form).not.toBeNull();
+    expect(tokenField().form).toBe(account.form);
+
+    // A filled-in token, as a password manager would leave it, is not sent until the user asks.
+    fireEvent.change(tokenField(), { target: { value: TEST_TOKEN } });
+    await act(() => Promise.resolve());
+    expect(gitHub.requests).toHaveLength(0);
+    expect(screen.getByText('לא מחובר')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'התחבר' }));
+    expect(await screen.findByText('מחובר')).toBeTruthy();
+    // The form is gone after success, which password managers read as a completed sign-in.
+    expect(screen.queryByLabelText(/אסימון גישה/)).toBeNull();
+  });
+
+  it('links to a pre-filled token page and insists on the data repository only', async () => {
+    await open({}, '#/settings');
+    const link = screen.getByRole('link', { name: 'יצירת אסימון fine-grained ב־GitHub' });
+    const url = new URL(link.getAttribute('href') ?? '');
+    expect(url.searchParams.get('contents')).toBe('write');
+    expect(url.searchParams.get('target_name')).toBe('LIADN7');
+    expect(link.getAttribute('rel')).toBe('noreferrer');
+    expect(
+      screen.getByText((_, element) =>
+        element?.tagName === 'STRONG'
+          ? /Only select repositories.*workout-tracker-data בלבד/.test(element.textContent ?? '')
+          : false,
+      ),
+    ).toBeTruthy();
   });
 
   it('masks the token and removes it from the page as soon as it is submitted', async () => {

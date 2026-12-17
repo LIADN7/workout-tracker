@@ -11,6 +11,23 @@
   flex: none;
 }
 
+.header-progress .save-status {
+  font-size: 0.8125rem;
+  opacity: 0.85;
+}
+
+/* A save usually ends within milliseconds; say "saving" only when it takes noticeably longer,
+   and show nothing (never "saved") until then. */
+.header-progress .save-status[data-state='saving'] {
+  animation: save-status-reveal 0s linear 400ms backwards;
+}
+
+@keyframes save-status-reveal {
+  from {
+    visibility: hidden;
+  }
+}
+
 .header-progress progress {
   flex: 1;
   min-inline-size: 0;

@@ -97,6 +97,12 @@ test('every screen is accessible, touchable and fits the viewport', async ({ pag
   await page.goto(`${BASE_PATH}#/progress`);
   await expect(page.locator('.progress-card')).toHaveCount(1);
   await expectGoodScreen(page, 'progress');
+
+  // Workout C has optional exercises, whose short "skip" buttons need the full touch size, too.
+  await page.goto(BASE_PATH);
+  await startWorkout(page, 'C');
+  await expect(page.getByRole('button', { name: 'דלג' })).toHaveCount(2);
+  await expectGoodScreen(page, 'workout with optional exercises');
   expect(problems).toEqual([]);
 });
 

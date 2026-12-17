@@ -20,7 +20,11 @@
 - It leaves the page only as the `Authorization` header of requests to
   `https://api.github.com/repos/LIADN7/workout-tracker-data`. The address is fixed in the code, and
   redirects are not followed.
-- The input is masked, has no field name and is cleared as soon as it is submitted.
+- The input is masked, has no field name and is cleared as soon as it is submitted. It is marked as
+  a password (`autocomplete="current-password"`, with a read-only `username` field naming the
+  repository) so that the browser's password manager can keep it outside the app; the app itself
+  stores nothing and never connects without a tap on **התחבר**. A saved entry belongs to the shared
+  origin `liadn7.github.io`; the password manager fills it only when the user chooses it.
 - A 401 answer, **התנתק** and closing the page remove it.
 - The app refuses to connect if the data repository is public.
 - An end-to-end test searches all browser storage, caches, requests, console output and the page for
@@ -31,6 +35,11 @@ from a compromised dependency or browser extension. A short expiry and access to
 limit the damage. The app cannot see how far a fine-grained token reaches, so that part is up to the
 person who creates it.
 
+Alternatives that avoid entering the token after every reload were investigated in Batch 5:
+[authentication-options.md](authentication-options.md). Password-manager autofill (option B) and
+the pre-filled token link are implemented. Storing the token in the app, passkeys and OAuth are not;
+each needs the owner's decision.
+
 ## Data
 
 - JSON from GitHub and records from IndexedDB are validated completely before use. Text is rendered
@@ -38,6 +47,9 @@ person who creates it.
 - Workouts stay in the browser and, if connected, in the private repository. There is no analytics or
   any other service.
 - Local data is not encrypted. Anyone with access to the unlocked device and browser can read it.
+- A backup file ([backup-and-recovery.md](backup-and-recovery.md)) contains the workouts in plain
+  JSON and nothing else: no token, settings or bookkeeping. It is created locally and sent nowhere.
+  Restoring validates every record and never replaces or deletes one.
 
 ## Browser and deployment security
 

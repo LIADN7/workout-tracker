@@ -36,6 +36,8 @@ type Dependencies = { preferences: PreferenceStore; chime: Chime; now: () => num
 
 export class RestTimerService {
   readonly state: Observable<TimerView>;
+  /** Timer writes that have started and not yet ended; the page warns before closing meanwhile. */
+  readonly pendingWrites = new Observable(0);
   #interval: ReturnType<typeof setInterval> | null = null;
   /** Clock reading of the last update; an earlier one now means that the clock was set back. */
   #lastSeen = 0;
@@ -147,6 +149,11 @@ export class RestTimerService {
 
   /** The timer is a convenience: failing to remember it must never disturb the workout. */
   #persist(key: string, value: unknown): void {
-    void this.deps.preferences.write(key, value).catch(() => undefined);
+    const count = (change: number) => this.pendingWrites.set(this.pendingWrites.get() + change);
+    count(1);
+    void this.deps.preferences
+      .write(key, value)
+      .catch(() => undefined)
+      .finally(() => count(-1));
   }
 }

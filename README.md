@@ -13,10 +13,11 @@ GitHub repository.
 
 ## Status
 
-Batch 1 (foundation) is merged and live. Batches 2 to 4 (programme, workout experience, storage and
-synchronization) are implemented on `batch/02-04-workout-mvp` and wait for the owner's review.
-Synchronization is tested against a mock of the GitHub API only; the first run against the real
-repository is a [manual step for the owner](docs/synchronization.md#first-live-test). Details:
+Batches 1 to 4 (foundation, programme, workout experience, storage and synchronization) are merged
+and live. Batch 5 (production validation, fixes, backup and restore, save status, password-manager-friendly
+token form) is on `batch/05-validation-polish` and waits for the owner's review. Synchronization is tested
+against a mock of the GitHub API only; the first run against the real repository is a
+[manual step for the owner](docs/synchronization.md#live-test-for-the-owner). Details:
 [docs/roadmap.md](docs/roadmap.md).
 
 ## What it does
@@ -30,9 +31,11 @@ repository is a [manual step for the owner](docs/synchronization.md#first-live-t
 - **History and progress:** all completed workouts with details, and a cautious comparison with the
   previous performance of the same exercise.
 - **Synchronization (optional):** one immutable JSON file per workout in the private repository.
+- **Backup:** a JSON file with every completed workout, and a restore that only adds missing ones.
 
 Needs a current browser: Chrome or Edge 116, Firefox 124, Safari or iOS 17.4, or newer. Automated
-tests run in Chromium only; Safari and Firefox have not been tested.
+tests run in Chromium. The live site was also checked once with Playwright's Firefox and WebKit
+engines (desktop and iPhone emulation); real Safari and real phones have not been tested.
 
 Not included: editing the programme, editing or deleting completed workouts, charts, background
 synchronization.
@@ -52,7 +55,11 @@ only runtime dependency.
 - [docs/deployment.md](docs/deployment.md): Pages deployment, service worker, repository settings
 - [docs/exercise-images.md](docs/exercise-images.md): source and licence of every illustration
 - [docs/roadmap.md](docs/roadmap.md): batches and current status
+- [docs/backup-and-recovery.md](docs/backup-and-recovery.md): what can lose data, backup file,
+  restore rules
 - [docs/security.md](docs/security.md): no-secrets policy, authentication decision, merge policy
+- [docs/authentication-options.md](docs/authentication-options.md): alternatives to entering the
+  token after every reload (option B implemented, the others not)
 - [AGENTS.md](AGENTS.md): rules for agents and contributors
 
 ## Requirements

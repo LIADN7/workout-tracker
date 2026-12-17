@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { setExerciseWeight, toggleSet, workingWeight } from '../domain/activeWorkout.ts';
 import { StaleDraftError } from '../domain/ports.ts';
 import { LocalDatabase } from '../data/local/database.ts';
+import { holdWrites } from '../test/heldWrites.ts';
 import { createTestServices } from '../test/services.ts';
 
 async function ready(options: Parameters<typeof createTestServices>[0] = {}) {
@@ -224,11 +225,11 @@ describe('WorkoutService', () => {
 
     const failure = vi.spyOn(database, 'transaction').mockRejectedValueOnce(new Error('full'));
     workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
-    await vi.waitFor(() => expect(workout.state.get()).toMatchObject({ saveFailed: true }));
+    await vi.waitFor(() => expect(workout.state.get()).toMatchObject({ save: 'failed' }));
     failure.mockRestore();
 
     workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-2'));
-    await vi.waitFor(() => expect(workout.state.get()).toMatchObject({ saveFailed: false }));
+    await vi.waitFor(() => expect(workout.state.get()).toMatchObject({ save: 'saved' }));
     await expectStored('test-failing-save', 2);
   });
 
@@ -250,5 +251,105 @@ describe('WorkoutService', () => {
     const { services } = await ready({ database });
     expect(services.workout.state.get()).toEqual({ status: 'unavailable' });
     expect(services.history.state.get()).toEqual({ status: 'failed' });
+  });
+
+  describe('with slow storage', () => {
+    const slowPage = async () => {
+      const databaseName = `test-slow-${crypto.randomUUID()}`;
+      const database = new LocalDatabase(databaseName);
+      const page = await ready({ database });
+      await page.services.workout.start('a');
+      return { ...page, database, databaseName, held: holdWrites(database) };
+    };
+    const savedSets = async (databaseName: string) => {
+      const page = await ready({ databaseName });
+      const sets = activeWorkout(page).groups.flatMap((g) => g.exercises.flatMap((e) => e.sets));
+      return sets.filter((set) => set.completed).length;
+    };
+
+    it('says "saved" only after the storage transaction has committed', async () => {
+      const page = await slowPage();
+      const { workout } = page.services;
+      workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+
+      expect(workout.state.get()).toMatchObject({ save: 'saving' });
+      expect(workout.hasUnsavedChanges()).toBe(true);
+      expect(await savedSets(page.databaseName)).toBe(0);
+
+      page.held.release();
+      await vi.waitFor(() => expect(workout.state.get()).toMatchObject({ save: 'saved' }));
+      expect(workout.hasUnsavedChanges()).toBe(false);
+      expect(await savedSets(page.databaseName)).toBe(1);
+    });
+
+    it('stores every value of edits made while an earlier save is still running', async () => {
+      const page = await slowPage();
+      const { workout } = page.services;
+      workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+      workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-2'));
+      workout.update((current) =>
+        setExerciseWeight(current, 'machine-chest-press', { kind: 'external', kg: 30 }),
+      );
+      workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-3'));
+      // One save is waiting; the others are merged into the next one instead of racing it.
+      expect(page.held.writes).toHaveLength(1);
+
+      page.held.release();
+      await vi.waitFor(() => expect(workout.state.get()).toMatchObject({ save: 'saved' }));
+      expect(page.held.writes).toHaveLength(2);
+      const stored = activeWorkout(await ready({ databaseName: page.databaseName }));
+      expect(stored).toEqual(activeWorkout(page));
+      expect(await savedSets(page.databaseName)).toBe(3);
+    });
+
+    it('finishes only after a slow save, with every edit in the record', async () => {
+      const page = await slowPage();
+      const { workout } = page.services;
+      workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+      workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-2'));
+      let finished = false;
+      const finishing = workout.finish().then((session) => {
+        finished = true;
+        return session;
+      });
+      await Promise.resolve();
+      expect(finished).toBe(false);
+
+      page.held.release();
+      const session = await finishing;
+      const sets = session.groups[0]?.exercises[0]?.sets ?? [];
+      expect(sets.filter((set) => set.completed)).toHaveLength(2);
+    });
+
+    it('lets leaving wait for a pending save', async () => {
+      const page = await slowPage();
+      const { workout } = page.services;
+      workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+      let saved: boolean | null = null;
+      const flushing = workout.flush().then((result) => (saved = result));
+      await Promise.resolve();
+      expect(saved).toBeNull();
+
+      page.held.release();
+      expect(await flushing).toBe(true);
+      expect(await savedSets(page.databaseName)).toBe(1);
+    });
+
+    it('retries a failed save when leaving, and reports one that still fails', async () => {
+      const page = await slowPage();
+      const { workout } = page.services;
+      page.held.release();
+      page.held.restore();
+      const failure = vi.spyOn(page.database, 'transaction').mockRejectedValue(new Error('full'));
+      workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
+      await vi.waitFor(() => expect(workout.state.get()).toMatchObject({ save: 'failed' }));
+
+      expect(await workout.flush()).toBe(false);
+      expect(workout.hasUnsavedChanges()).toBe(true);
+
+      failure.mockRestore();
+      expect(await workout.flush()).toBe(true);
+      expect(await savedSets(page.databaseName)).toBe(1);
+    });
   });
 });

@@ -181,6 +181,16 @@ test('the token is never stored, shown or sent anywhere but to the GitHub API', 
   await page.goto(`${BASE_PATH}#/settings`);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect(page.getByLabel(/אסימון גישה/)).toHaveAttribute('type', 'password');
+  // A sign-in form as browsers parse it: a username and a current password in one form.
+  expect(
+    await page
+      .getByLabel(/אסימון גישה/)
+      .evaluate((input: HTMLInputElement) =>
+        [...(input.form?.elements ?? [])].map((field) =>
+          field instanceof HTMLInputElement ? `${field.type}:${field.autocomplete}` : field.tagName,
+        ),
+      ),
+  ).toEqual(['text:username', 'password:current-password', 'BUTTON']);
   await connectToGitHub(page, TEST_TOKEN);
   await expect(page.getByText('מחובר', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'אימונים' }).click();

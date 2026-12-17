@@ -106,6 +106,25 @@ describe('uploading', () => {
     expect(parseSession(device.gitHub.files.get(sessionPath(second)) ?? '')).toEqual(second);
     expect(outbox(device)).toEqual({});
     expect(device.sync.state.get()).toMatchObject({ connection: 'connected', problem: null });
+    expect([...device.sync.state.get().confirmed].sort()).toEqual([first.id, second.id].sort());
+  });
+
+  it('confirms a write whose response was lost only after reading it back', async () => {
+    const device = await openDevice();
+    const session = await completeWorkout(device);
+    expect(device.sync.state.get().confirmed.has(session.id)).toBe(false);
+    device.gitHub.faults.push({ method: 'PUT', fault: 'lost-response' });
+    await connect(device);
+    // The file exists in the repository, but the app has no proof of it yet.
+    expect(device.gitHub.files.has(sessionPath(session))).toBe(true);
+    expect(device.sync.state.get().confirmed.has(session.id)).toBe(false);
+    expect(outbox(device)).toEqual({ [session.id]: pending(session) });
+
+    await vi.runOnlyPendingTimersAsync();
+    await idle(device);
+    expect(device.sync.state.get().confirmed.has(session.id)).toBe(true);
+    expect(outbox(device)).toEqual({});
+    expect(device.gitHub.sessions()).toHaveLength(1);
   });
 
   it('uploads a workout that is completed while connected', async () => {

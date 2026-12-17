@@ -5,7 +5,8 @@ respect. It is deliberately small: directories and abstractions are added only w
 them.
 
 Related: [data-format.md](data-format.md), [synchronization.md](synchronization.md),
-[security.md](security.md), [deployment.md](deployment.md).
+[backup-and-recovery.md](backup-and-recovery.md), [security.md](security.md),
+[deployment.md](deployment.md).
 
 ## Repositories
 
@@ -45,14 +46,14 @@ src/
   features/           Screens: home, workout, history, settings; shared/ holds what they have in common
   components/         Presentational building blocks without knowledge of workouts
   navigation/         Hash router
-  application/        Services with state: active workout, rest timer, history
+  application/        Services with state: active workout, rest timer, history, backup
   sync/               Synchronization service
   auth/               Token held in memory
   domain/             Types, validation and rules; pure TypeScript. Interfaces of the stores
   content/            The ABC program and the exercise catalog
   data/local/         IndexedDB implementations
   data/remote/        GitHub implementation
-  platform/           Browser facilities: sound, persistent storage
+  platform/           Browser facilities: sound, persistent storage, file download
   service-worker/     Offline worker (plain JS, runs in worker scope)
   styles/             Global CSS
   test/               Test helpers, including the GitHub mock
@@ -91,6 +92,8 @@ app ──> features ──> components
 | Timer stores its end time           | Background throttling, sleep and reloads cannot make it drift                                            |
 | Weight belongs to the exercise      | Matches how people train; a set stores a weight only when it differs                                     |
 | Suggestions are visibly not records | A weight from last time becomes data only when a set is completed with it                                |
+| "Synchronized" needs proof          | Only an upload, a read-back or a download marks a workout as synchronized; no record means waiting       |
+| Backup is a manual local file       | Covers cleared browser storage without a server; restore only adds, never replaces                       |
 | Hash routing, about 60 lines        | GitHub Pages has no rewrites; no library needed                                                          |
 | No state, database or sync library  | The needs are small and the behaviour must be fully understood and tested                                |
 

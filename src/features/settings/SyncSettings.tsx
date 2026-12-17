@@ -4,6 +4,7 @@ import type { TokenProblem } from '../../auth/tokenSession.ts';
 import { routeHref } from '../../navigation/router.ts';
 import type { SyncState } from '../../sync/syncService.ts';
 import { formatDate, formatTime } from '../shared/format.ts';
+import { DATA_REPOSITORY_NAME } from '../../domain/dataRepository.ts';
 import { localDateOf } from '../../domain/identity.ts';
 import { useObservable, useServices } from '../shared/services.ts';
 import {
@@ -13,8 +14,7 @@ import {
   ISSUE_EXPLANATION,
   pendingCount,
 } from '../shared/syncText.ts';
-
-const NEW_TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
+import { newTokenUrl, TOKEN_EXPIRY_DAYS } from './newTokenUrl.ts';
 
 /** Connection to the private data repository and everything that needs the user's attention. */
 export function SyncSettings() {
@@ -103,6 +103,7 @@ const TOKEN_PROBLEM: Record<TokenProblem, string> = {
 function ConnectForm({ connecting }: { connecting: boolean }) {
   const { sync } = useServices();
   const inputId = useId();
+  const accountId = useId();
   const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<TokenProblem | null>(null);
@@ -120,15 +121,29 @@ function ConnectForm({ connecting }: { connecting: boolean }) {
   return (
     <>
       <p>האפליקציה עובדת במלואה גם בלי חיבור. החיבור מגבה את האימונים ומציג אותם בכל מכשיר.</p>
-      {/* No field has a name, so even a native submission could not put the token in a URL. */}
+      {/*
+        A sign-in form that password managers understand: a fixed "username" naming the repository
+        and the token as its password. The browser may offer to save it and to fill it next time;
+        connecting always waits for a tap on the button. No field has a name, so even a native
+        submission could not put the token in a URL.
+      */}
       <form className="sync__form" method="post" onSubmit={(event) => void submit(event)}>
+        <label htmlFor={accountId}>מאגר הנתונים</label>
+        <input
+          id={accountId}
+          type="text"
+          dir="ltr"
+          autoComplete="username"
+          value={DATA_REPOSITORY_NAME}
+          readOnly
+        />
         <label htmlFor={inputId}>אסימון גישה (Personal access token)</label>
         <input
           ref={inputRef}
           id={inputId}
           type="password"
           dir="ltr"
-          autoComplete="off"
+          autoComplete="current-password"
           autoCapitalize="off"
           spellCheck={false}
           placeholder="github_pat_…"
@@ -146,7 +161,9 @@ function ConnectForm({ connecting }: { connecting: boolean }) {
         </button>
       </form>
       <p className="sync__hint">
-        האסימון נשמר בזיכרון בלבד ונמחק כשהדף נסגר או נטען מחדש, ולכן תצטרך להזין אותו שוב.
+        האפליקציה שומרת את האסימון בזיכרון בלבד ומוחקת אותו כשהדף נסגר או נטען מחדש. כדי לא להדביק
+        אותו בכל פעם, שמור אותו במנהל הסיסמאות של הדפדפן כשהוא מציע זאת, ובפעם הבאה בחר אותו והקש
+        "התחבר".
       </p>
       <details className="disclosure">
         <summary>
@@ -156,21 +173,26 @@ function ConnectForm({ connecting }: { connecting: boolean }) {
         <ol className="sync__steps">
           <li>
             פתח את{' '}
-            <a href={NEW_TOKEN_URL} rel="noreferrer" target="_blank">
+            <a href={newTokenUrl()} rel="noreferrer" target="_blank">
               יצירת אסימון fine-grained ב־GitHub
             </a>
-            .
-          </li>
-          <li>בחר תוקף קצר, למשל 90 יום.</li>
-          <li>
-            תחת <bdi>Repository access</bdi> בחר <bdi>Only select repositories</bdi> ואז את המאגר{' '}
-            <bdi>workout-tracker-data</bdi> בלבד.
+            . השם, תוקף של {TOKEN_EXPIRY_DAYS} יום וההרשאות כבר ממולאים.
           </li>
           <li>
-            תחת <bdi>Permissions</bdi> הוסף <bdi>Contents</bdi> ברמת <bdi>Read and write</bdi>.
-            ההרשאה <bdi>Metadata</bdi> מתווספת מעצמה.
+            <strong>
+              תחת <bdi>Repository access</bdi> בחר <bdi>Only select repositories</bdi> ואז את המאגר{' '}
+              <bdi>{DATA_REPOSITORY_NAME}</bdi> בלבד.
+            </strong>{' '}
+            את זה GitHub לא מאפשר למלא מראש. אל תבחר <bdi>All repositories</bdi>.
           </li>
-          <li>צור את האסימון, העתק אותו והדבק אותו כאן.</li>
+          <li>
+            ודא שתחת <bdi>Permissions</bdi> מופיעות רק <bdi>Contents</bdi> ברמת{' '}
+            <bdi>Read and write</bdi> ו־<bdi>Metadata</bdi> לקריאה בלבד.
+          </li>
+          <li>
+            הקש <bdi>Generate token</bdi>, העתק את האסימון והדבק אותו כאן. כשהדפדפן מציע לשמור
+            סיסמה, אשר.
+          </li>
         </ol>
       </details>
     </>

@@ -2,11 +2,13 @@ import { isRecord } from '../../domain/decode.ts';
 import {
   StaleDraftError,
   UnreadableDraftError,
+  type RestoreOutcome,
   type StoredDraft,
   type StoredSessions,
   type WorkoutStore,
 } from '../../domain/ports.ts';
 import {
+  canonicalSession,
   decodeActiveWorkout,
   decodeSession,
   newestFirst,
@@ -117,5 +119,35 @@ export class IndexedDbWorkoutStore implements WorkoutStore {
       }
     }
     return { sessions: sessions.sort(newestFirst), unreadable };
+  }
+
+  restoreSessions(sessions: readonly WorkoutSession[]): Promise<RestoreOutcome> {
+    return this.database.transaction(['sessions', 'outbox'], 'readwrite', async (store) => {
+      const outcome: RestoreOutcome = { added: [], identical: 0, conflicts: 0 };
+      for (const session of sessions) {
+        const valid = decodeSession(session);
+        const existing = await requestResult<unknown>(store('sessions').get(valid.id));
+        if (existing === undefined) {
+          const entry: OutboxEntry = { sessionId: valid.id, issue: null };
+          await requestResult(store('sessions').add(valid));
+          await requestResult(store('outbox').put(entry));
+          outcome.added.push(valid.id);
+        } else if (isSameSession(existing, valid)) {
+          outcome.identical += 1;
+        } else {
+          // An unreadable local record also counts as a conflict: it is kept, never replaced.
+          outcome.conflicts += 1;
+        }
+      }
+      return outcome;
+    });
+  }
+}
+
+function isSameSession(stored: unknown, session: WorkoutSession): boolean {
+  try {
+    return canonicalSession(decodeSession(stored)) === canonicalSession(session);
+  } catch {
+    return false;
   }
 }

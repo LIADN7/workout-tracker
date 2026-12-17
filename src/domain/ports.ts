@@ -29,6 +29,16 @@ export class UnreadableDraftError extends Error {
   }
 }
 
+/** What restoring workouts from a backup did. Nothing is ever replaced or deleted. */
+export type RestoreOutcome = {
+  /** Workouts that were not on this device. They are stored and wait for synchronization. */
+  added: string[];
+  /** Workouts that this device already holds with exactly the same content. */
+  identical: number;
+  /** Workouts whose id exists here with different content. The local version is kept. */
+  conflicts: number;
+};
+
 export interface WorkoutStore {
   loadDraft(): Promise<StoredDraft | null>;
   /** Fails with `StaleDraftError` when another draft already exists. */
@@ -47,6 +57,11 @@ export interface WorkoutStore {
    */
   completeDraft(session: WorkoutSession, revision: number): Promise<WorkoutSession>;
   listSessions(): Promise<StoredSessions>;
+  /**
+   * Adds completed workouts from a backup in one transaction. Unknown ones are stored and queued
+   * for synchronization; existing ones are never changed, whatever the backup says.
+   */
+  restoreSessions(sessions: readonly WorkoutSession[]): Promise<RestoreOutcome>;
 }
 
 export interface PreferenceStore {

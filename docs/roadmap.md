@@ -13,25 +13,56 @@ history and basic progress, usable offline and synchronized with a private GitHu
 | ----- | --------------------------------------------------------------------------------- | ------------------------- |
 | 0     | Readiness checks: repositories, PAT, Contents API behaviour                       | Complete                  |
 | 1     | Foundation: tooling, architecture, shell, tests, CI/CD, Pages, offline shell      | Complete, merged and live |
-| 2     | Exercise catalog with local images, fixed ABC program, data models                | Implemented, in review    |
-| 3     | Workout tracking: sessions, sets, weights, repetitions, rest timer, local storage | Implemented, in review    |
-| 4     | GitHub connection and synchronization, history, simple progress                   | Implemented, in review    |
-| 5     | Final product validation and polish                                               | Planned                   |
+| 2     | Exercise catalog with local images, fixed ABC program, data models                | Complete, merged and live |
+| 3     | Workout tracking: sessions, sets, weights, repetitions, rest timer, local storage | Complete, merged and live |
+| 4     | GitHub connection and synchronization, history, simple progress                   | Complete, merged and live |
+| 5     | Production validation, reliability, UX polish, backup, authentication options     | Implemented, in review    |
 
 Program editing and custom programs are future features beyond Batch 5. The initial ABC program is
 fixed.
 
 ## Batches 2 to 4
 
-They share the branch `batch/02-04-workout-mvp` and one pull request, with one commit per batch.
+Shared the branch `batch/02-04-workout-mvp`; merged as pull request #2 on 2026-12-17 and deployed.
 Local storage was built in Batch 3 rather than 4, because drafts that survive a refresh need it.
+
+## Batch 5
+
+Branch `batch/05-validation-polish`, one pull request.
+
+Done:
+
+- Validated the deployed site (see [deployment.md](deployment.md#what-was-validated-and-where)).
+- Fixed: a workout could be shown as synchronized without proof; the "skip" button of optional
+  exercises was smaller than the touch minimum; timed set buttons had a name that did not match
+  their visible text.
+- Added a manual backup file and a restore that only adds workouts
+  ([backup-and-recovery.md](backup-and-recovery.md)).
+- Investigated authentication alternatives ([authentication-options.md](authentication-options.md))
+  and, after the owner's approval, implemented option B: a token form that password managers can
+  save and fill, and a token link pre-filled with GitHub's documented parameters. The token is
+  still held in memory only.
+- Persistence: the workout header says **נשמר במכשיר** only after IndexedDB has committed the
+  latest change; leaving the workout screen and finishing wait for pending saves; the browser asks
+  before closing during a write; write transactions request strict durability
+  ([backup-and-recovery.md](backup-and-recovery.md#saving-the-active-workout)).
 
 Open until the owner has done it:
 
 - Review and merge the pull request.
-- Run the [first live test](synchronization.md#first-live-test) with a real token. Until then,
+- Run the [live test](synchronization.md#live-test-for-the-owner) with a real token. Until then,
   synchronization is verified against a mock only.
-- Use the app on a real phone during a real workout.
+- Use the app on a real phone (Android and/or iPhone) during a real workout.
+- Check on the phone that the password manager offers to save the token and fills it.
+
+UX opportunities found in Batch 5, not implemented because they change how a workout is run:
+
+- The rest timer always starts by hand and offers 1:00 by default, even where the program says
+  90–120 s (the second superset of day B). It could start by itself after the last exercise of a
+  superset, with that group's rest time.
+- Completing a set does not move the screen on to the next exercise; on a phone this means
+  scrolling between supersets.
+- There is no way to see the workout's elapsed time during the workout.
 
 Questions for the owner that do not block the MVP:
 
