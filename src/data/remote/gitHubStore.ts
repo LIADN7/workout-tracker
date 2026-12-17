@@ -1,4 +1,5 @@
 import type { RequestAuthorizer } from '../../auth/tokenSession.ts';
+import { DATA_REPOSITORY } from '../../domain/dataRepository.ts';
 import { DecodeError, isRecord } from '../../domain/decode.ts';
 import {
   RemoteError,
@@ -7,9 +8,6 @@ import {
   type RemoteStore,
 } from '../../domain/remote.ts';
 import { decodeBase64, encodeBase64 } from './base64.ts';
-
-/** The only repository this application ever reads or writes. */
-export const DATA_REPOSITORY = 'LIADN7/workout-tracker-data';
 
 const API = `https://api.github.com/repos/${DATA_REPOSITORY}`;
 const API_VERSION = '2022-11-28';

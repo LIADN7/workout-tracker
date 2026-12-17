@@ -341,6 +341,11 @@ input[type='password'] {
   background: #ffffff;
 }
 
+/* A fixed value, such as the repository name in the sync form: shown, not editable. */
+input:read-only {
+  background: var(--color-bg);
+}
+
 input::placeholder {
   color: #66798a;
   opacity: 1;

@@ -327,6 +327,44 @@ describe('synchronization (mocked GitHub)', () => {
     expect(await screen.findByText('מסונכרן')).toBeTruthy();
   });
 
+  it('offers the token to password managers as a sign-in form and connects only on request', async () => {
+    const { gitHub } = await open({}, '#/settings');
+    const account = screen.getByLabelText<HTMLInputElement>('מאגר הנתונים');
+    expect(account.getAttribute('autocomplete')).toBe('username');
+    expect(account.value).toBe('workout-tracker-data');
+    expect(account.readOnly).toBe(true);
+    expect(tokenField().getAttribute('autocomplete')).toBe('current-password');
+    expect(tokenField().form).not.toBeNull();
+    expect(tokenField().form).toBe(account.form);
+
+    // A filled-in token, as a password manager would leave it, is not sent until the user asks.
+    fireEvent.change(tokenField(), { target: { value: TEST_TOKEN } });
+    await act(() => Promise.resolve());
+    expect(gitHub.requests).toHaveLength(0);
+    expect(screen.getByText('לא מחובר')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'התחבר' }));
+    expect(await screen.findByText('מחובר')).toBeTruthy();
+    // The form is gone after success, which password managers read as a completed sign-in.
+    expect(screen.queryByLabelText(/אסימון גישה/)).toBeNull();
+  });
+
+  it('links to a pre-filled token page and insists on the data repository only', async () => {
+    await open({}, '#/settings');
+    const link = screen.getByRole('link', { name: 'יצירת אסימון fine-grained ב־GitHub' });
+    const url = new URL(link.getAttribute('href') ?? '');
+    expect(url.searchParams.get('contents')).toBe('write');
+    expect(url.searchParams.get('target_name')).toBe('LIADN7');
+    expect(link.getAttribute('rel')).toBe('noreferrer');
+    expect(
+      screen.getByText((_, element) =>
+        element?.tagName === 'STRONG'
+          ? /Only select repositories.*workout-tracker-data בלבד/.test(element.textContent ?? '')
+          : false,
+      ),
+    ).toBeTruthy();
+  });
+
   it('masks the token and removes it from the page as soon as it is submitted', async () => {
     await open({}, '#/settings');
     expect(tokenField().type).toBe('password');
