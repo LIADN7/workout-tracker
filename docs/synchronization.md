@@ -113,8 +113,10 @@ There is no merge function. To resolve a conflict, correct or delete the file on
 
 Personal programs synchronize through the same machinery as workouts: the same GitHub adapter, one
 create-only file per immutable revision, the outbox pattern, one request at a time with a pause
-between writes, the same rate-limit and retry behaviour. Workout synchronization itself is unchanged
-(its tests are untouched). What a program revision is, and how the program is told from the
+between writes, the same rate-limit and retry behaviour. The workout rules, file format and paths are
+unchanged. Three existing workout tests were adapted, because the repository listing now also covers
+`programs/` and the service takes the program store as a dependency; no workout assertion was
+weakened. What a program revision is, and how the program is told from the
 revisions around it: [data-format.md](data-format.md#personal-programs).
 
 | Step         | Rule                                                                                                                                                                                                                                                                                    |

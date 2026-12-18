@@ -128,17 +128,27 @@ export function ProgramEditor({ programId, start }: { programId: string; start: 
         baseRevisionId: baseline.revisionId,
         program: programRef.current,
       });
-    const timer = setTimeout(write, DRAFT_DELAY_MS);
-    const flush = () => {
-      if (document.visibilityState === 'hidden') {
-        clearTimeout(timer);
-        write();
-      }
+    // The last edits are written at once when the page is hidden or the address changes (the
+    // browser's Back button), not only after the delay.
+    let pending = true;
+    const writeNow = () => {
+      if (!pending) return;
+      pending = false;
+      clearTimeout(timer);
+      write();
     };
-    document.addEventListener('visibilitychange', flush);
+    const timer = setTimeout(writeNow, DRAFT_DELAY_MS);
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') writeNow();
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    window.addEventListener('hashchange', writeNow);
+    window.addEventListener('pagehide', writeNow);
     return () => {
       clearTimeout(timer);
-      document.removeEventListener('visibilitychange', flush);
+      document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('hashchange', writeNow);
+      window.removeEventListener('pagehide', writeNow);
     };
   }, [dirty, program, programs, programId, baseline.revisionId]);
 
@@ -148,9 +158,13 @@ export function ProgramEditor({ programId, start }: { programId: string; start: 
     if (problems.length > 0) return false;
     setSave('saving');
     try {
-      const revision = await programs.save(programId, programRef.current, baseline.revisionId);
-      programRef.current = revision.program;
-      setProgram(revision.program);
+      const sent = programRef.current;
+      const revision = await programs.save(programId, sent, baseline.revisionId);
+      // Edits made while the save was running are kept, and still count as unsaved.
+      if (programRef.current === sent) {
+        programRef.current = revision.program;
+        setProgram(revision.program);
+      }
       setBaseline({ key: contentKey(revision.program), revisionId: revision.revisionId });
       setSave('saved');
       setAnnouncement('התוכנית נשמרה במכשיר');
@@ -451,6 +465,10 @@ function describeProblem(
   program: WorkoutProgram,
 ): string {
   if (!problem) return '';
+  if (problem.kind === 'too-many-groups') {
+    const day = program.days.find((item) => item.id === problem.dayId);
+    return `אי אפשר לשמור: באימון ${day?.label ?? ''} יש יותר מדי תרגילים וסופר־סטים. הסר חלק מהם.`;
+  }
   if (problem.kind === 'empty-day') {
     const day = program.days.find((item) => item.id === problem.dayId);
     return `אי אפשר לשמור: באימון ${day?.label ?? ''} אין תרגילים. הוסף תרגיל או מחק את האימון.`;

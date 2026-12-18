@@ -283,6 +283,40 @@ describe('ProgramService', () => {
       expect(await reloaded.services.programs.loadEditorDraft(programId)).toBeNull();
     });
 
+    it('that started from an older revision are parked, so that the autosave cannot replace them', async () => {
+      const { services, programId } = await withCopy();
+      const base = services.programs.personal(programId)!.head;
+      await services.programs.saveEditorDraft(programId, {
+        baseRevisionId: base.revisionId,
+        program: setProgramName(base.program, 'עריכה ישנה'),
+      });
+      expect(await services.programs.loadStaleDraft(programId)).toBeNull();
+
+      const parked = await services.programs.parkEditorDraft(programId);
+      expect(parked?.program.name.he).toBe('עריכה ישנה');
+      expect(await services.programs.loadEditorDraft(programId)).toBeNull();
+      expect((await services.programs.loadStaleDraft(programId))?.program.name.he).toBe(
+        'עריכה ישנה',
+      );
+
+      // A new autosave of the same program leaves the parked edit alone.
+      await services.programs.saveEditorDraft(programId, {
+        baseRevisionId: base.revisionId,
+        program: base.program,
+      });
+      expect((await services.programs.loadStaleDraft(programId))?.program.name.he).toBe(
+        'עריכה ישנה',
+      );
+      await services.programs.clearStaleDraft(programId);
+      expect(await services.programs.loadStaleDraft(programId)).toBeNull();
+    });
+
+    it('parking when there is no draft does nothing', async () => {
+      const { services, programId } = await withCopy();
+      expect(await services.programs.parkEditorDraft(programId)).toBeNull();
+      expect(await services.programs.loadStaleDraft(programId)).toBeNull();
+    });
+
     it('that cannot be read are ignored instead of breaking the editor', async () => {
       const { services, programId, databaseName } = await withCopy();
       await new LocalDatabase(databaseName).transaction(['preferences'], 'readwrite', (store) =>

@@ -7,6 +7,7 @@ import { revisionOf } from '../test/programs.ts';
 import { createTestServices } from '../test/services.ts';
 import { buildSession, testId } from '../test/workouts.ts';
 import { LocalDatabase, requestResult } from '../data/local/database.ts';
+import { BackupService } from './backupService.ts';
 import { IndexedDbProgramStore } from '../data/local/indexedDbProgramStore.ts';
 
 // Integration tests of the backup with personal programs: real services and IndexedDB (in memory),
@@ -242,6 +243,58 @@ describe('restoring programs', () => {
     const preview = await fresh.services.backup.preview(JSON.stringify(file));
     expect(preview).toMatchObject({ invalidRevisions: 1, unsupportedRevisions: 1 });
     expect(preview.programs.added).toBe(3);
+  });
+});
+
+describe('what the export counts as unreadable', () => {
+  it('includes program records that could not be read, next to unreadable workouts', async () => {
+    const { device } = await deviceWithProgram();
+    await new LocalDatabase(device.databaseName).transaction(
+      ['programRevisions'],
+      'readwrite',
+      (store) =>
+        requestResult(
+          store('programRevisions').put({
+            revisionId: 'x',
+            programId: 'p-0123456789ab',
+            revision: 9,
+          }),
+        ),
+    );
+    const file = await device.services.backup.createExport();
+    expect(file.unreadable).toBe(1);
+    expect(file.programRevisions).toBe(3);
+  });
+});
+
+describe('restoring in two steps', () => {
+  const sessionsOutcome = { added: [testId(1)], identical: 0, conflicts: 0 };
+
+  it('completes the bookkeeping of the workouts before the programs are restored', async () => {
+    const calls: string[] = [];
+    const service = new BackupService({
+      store: {
+        listSessions: () => Promise.resolve({ sessions: [], unreadable: 0 }),
+        restoreSessions: () => Promise.resolve(sessionsOutcome),
+      },
+      programs: {
+        load: () => Promise.resolve({ revisions: [], unreadable: 0 }),
+        restoreRevisions: () => {
+          calls.push('programs');
+          return Promise.reject(new Error('disk full'));
+        },
+      },
+      history: { reload: () => Promise.resolve(void calls.push('history')) } as never,
+      notSynchronized: () => Promise.resolve(new Set<string>()),
+      onRestored: () => void calls.push('restored'),
+      onProgramsRestored: () => Promise.resolve(void calls.push('programs-reloaded')),
+      now: () => 0,
+      timeZone: () => 'UTC',
+    });
+    const preview = { sessions: [], revisions: [] } as never;
+    await expect(service.restore(preview)).rejects.toThrow('disk full');
+    // The workouts that were stored are in the history and will be synchronized.
+    expect(calls).toEqual(['history', 'restored', 'programs']);
   });
 });
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createTestServices } from '../test/services.ts';
 import { App } from './App.tsx';
 
@@ -130,6 +130,28 @@ describe('creating and using a personal program', () => {
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'שמור' }));
     expect(await heading('שם שני')).toBeTruthy();
+  });
+
+  it('makes one copy when Enter is pressed again while the first one is being saved', async () => {
+    const { services } = await open({}, '#/programs');
+    const duplicateProgram = services.programs.duplicate.bind(services.programs);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const spy = vi.spyOn(services.programs, 'duplicate').mockImplementation(async (...args) => {
+      await gate;
+      return duplicateProgram(...args);
+    });
+    const card = (await screen.findByRole('link', { name: AB })).closest('.card');
+    fireEvent.click(within(card as HTMLElement).getByRole('button', { name: /שכפל/ }));
+    const dialog = await screen.findByRole('dialog');
+    const field = within(dialog).getByRole('textbox', { name: 'שם התוכנית' });
+    fireEvent.change(field, { target: { value: 'עותק יחיד' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    release();
+    expect(await heading('עותק יחיד')).toBeTruthy();
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(services.programs.state.get().personal).toHaveLength(1);
   });
 
   it('does not accept an empty name', async () => {

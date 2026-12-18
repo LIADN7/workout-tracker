@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Icon } from '../../components/Icon.tsx';
 import type { WorkoutProgram } from '../../domain/program.ts';
 import type { ExerciseCatalog } from '../../domain/exercise.ts';
@@ -11,6 +12,8 @@ export function ProgramOverview({
   program: WorkoutProgram;
   catalog: ExerciseCatalog;
 }) {
+  // Two overviews can be on one screen (a conflict shows both versions): ids must not repeat.
+  const prefix = useId();
   return (
     <div className="program-overview">
       {program.guidance.length > 0 && (
@@ -27,8 +30,12 @@ export function ProgramOverview({
         </details>
       )}
       {program.days.map((day) => (
-        <section key={day.id} aria-labelledby={`day-${day.id}`} data-day={accentOf(day.label)}>
-          <h2 className="program-overview__day" id={`day-${day.id}`}>
+        <section
+          key={day.id}
+          aria-labelledby={`${prefix}-day-${day.id}`}
+          data-day={accentOf(day.label)}
+        >
+          <h2 className="program-overview__day" id={`${prefix}-day-${day.id}`}>
             <span className="day-badge" aria-hidden="true">
               {day.label}
             </span>

@@ -19,6 +19,8 @@ import {
 
 export const MAX_DAYS = 12;
 export const MAX_SETS = 20;
+/** A workout stores at most this many groups, so a day with more could be saved but not started. */
+export const MAX_GROUPS = 50;
 export const NEW_DAY_TITLE = 'יום חדש';
 /** The note of a drop set in the original program; it is added and removed with the setting. */
 export const DROP_SET_NOTE = 'בסט האחרון הפחת משקל מיד והמשך בשליטה.';
@@ -193,6 +195,7 @@ export function addExercise(
   ids: IdFactory = randomIds,
 ): WorkoutProgram {
   return updateDay(program, dayId, (day) => {
+    if (day.groups.length >= MAX_GROUPS) return day;
     const groupId = unique('g', new Set(day.groups.map((group) => group.id)), ids);
     const slotId = unique('s', new Set(slotsOf(day)), ids);
     const group: ExerciseGroup = {
@@ -356,6 +359,7 @@ export function ungroup(
   return updateGroups(program, dayId, (groups) => {
     const group = groups.find((candidate) => candidate.id === groupId);
     if (!group || group.kind !== 'superset') return groups;
+    if (groups.length - 1 + group.exercises.length > MAX_GROUPS) return groups;
     const taken = new Set(groups.map((item) => item.id));
     const singles = group.exercises.map((exercise, index): ExerciseGroup => {
       const id = index === 0 ? group.id : unique('g', taken, ids);
@@ -488,16 +492,22 @@ export function setDropSet(
 // Validation -------------------------------------------------------------------------------------
 
 export type ProgramProblem =
-  { kind: 'empty-day'; dayId: string } | { kind: 'invalid'; reason: string };
+  | { kind: 'empty-day'; dayId: string }
+  | { kind: 'too-many-groups'; dayId: string }
+  | { kind: 'invalid'; reason: string };
 
 /** What stops a program from being saved. An empty list means it can be saved. */
 export function programProblems(
   program: WorkoutProgram,
   catalog: ExerciseCatalog,
 ): ProgramProblem[] {
-  const problems: ProgramProblem[] = program.days
-    .filter((day) => day.groups.length === 0)
-    .map((day) => ({ kind: 'empty-day', dayId: day.id }));
+  const problems: ProgramProblem[] = program.days.flatMap((day): ProgramProblem[] =>
+    day.groups.length === 0
+      ? [{ kind: 'empty-day', dayId: day.id }]
+      : day.groups.length > MAX_GROUPS
+        ? [{ kind: 'too-many-groups', dayId: day.id }]
+        : [],
+  );
   if (problems.length > 0) return problems;
   try {
     createProgram(program, catalog);

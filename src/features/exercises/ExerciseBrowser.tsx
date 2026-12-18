@@ -96,14 +96,16 @@ export function ExerciseBrowser({ catalog, action, initialFilter, intro }: Exerc
         </div>
       </div>
 
-      <p className="library__count" role="status">
-        {results.length === 1 ? 'נמצא תרגיל אחד' : `נמצאו ${results.length} תרגילים`}
+      <div className="library__count">
+        <p role="status">
+          {results.length === 1 ? 'נמצא תרגיל אחד' : `נמצאו ${results.length} תרגילים`}
+        </p>
         {filtering && (
           <button type="button" className="text-button" onClick={() => setFilter(NO_FILTER)}>
             נקה סינון
           </button>
         )}
-      </p>
+      </div>
 
       {results.length === 0 ? (
         <div className="empty">

@@ -138,6 +138,12 @@ export function useReorder({ ids, onMove, announce }: Options) {
       event.preventDefault();
       latest.current.onMove(id, to);
       latest.current.announce(`הועבר למקום ${to + 1} מתוך ${latest.current.ids.length}`);
+      // Moving the item moves its element, which can drop the focus: give it back to the handle.
+      requestAnimationFrame(() =>
+        listRef.current
+          ?.querySelector<HTMLElement>(`[data-reorder-handle="${id}"]`)
+          ?.focus({ preventScroll: true }),
+      );
     },
   });
 

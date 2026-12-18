@@ -20,7 +20,7 @@ export function NameDialog(props: NameDialogProps) {
   const valid = name.trim() !== '';
 
   const confirm = async () => {
-    if (!valid) return;
+    if (!valid || status === 'saving') return;
     setStatus('saving');
     try {
       await onConfirm(name);

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import type { EditorDraft } from '../../domain/editorDraft.ts';
 import { AppShell } from '../../components/AppShell.tsx';
+import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
+import type { EditorDraft } from '../../domain/editorDraft.ts';
 import { navigate, routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import { useServices } from '../shared/services.ts';
@@ -19,19 +20,34 @@ type Resolution =
 export function ProgramEditorScreen({ programId }: { programId: string }) {
   const { programs } = useServices();
   // Decided once, when the program and any draft have been read: saving changes the program under
-  // the editor, which must stay as it is.
+  // the editor, which must stay as it is. `attempt` starts the decision again after a discard.
   const [result, setResult] = useState<Resolution | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let current = true;
     void (async () => {
       await programs.load();
-      const draft = await programs.loadEditorDraft(programId);
-      if (current) setResult(resolve(programId, draft, programs));
+      const head = programs.personal(programId)?.head;
+      let draft = await programs.loadEditorDraft(programId);
+      // A draft of an older revision must not be overwritten by the autosave of this edit.
+      if (head && draft && draft.baseRevisionId !== head.revisionId) {
+        await programs.parkEditorDraft(programId);
+        draft = null;
+      }
+      const stale = await programs.loadStaleDraft(programId);
+      if (current) {
+        setResult(
+          resolve(programId, draft, stale, programs, () => {
+            setResult(null);
+            setAttempt((count) => count + 1);
+          }),
+        );
+      }
     })();
     return () => {
       current = false;
     };
-  }, [programs, programId]);
+  }, [programs, programId, attempt]);
 
   if (result === null) {
     return (
@@ -65,7 +81,9 @@ export function ProgramEditorScreen({ programId }: { programId: string }) {
 function resolve(
   programId: string,
   draft: EditorDraft | null,
+  stale: EditorDraft | null,
   programs: ReturnType<typeof useServices>['programs'],
+  restart: () => void,
 ): Resolution {
   if (programs.template(programId)) return { kind: 'locked', reason: 'template' };
   const personal = programs.personal(programId);
@@ -86,47 +104,67 @@ function resolve(
   if (personal.unknownExercises.length > 0) return { kind: 'locked', reason: 'needs-newer-app' };
 
   const head = personal.head;
-  let notice: ReactNode = null;
+  const notices: ReactNode[] = [];
   let program = head.program;
   if (draft && draft.baseRevisionId === head.revisionId) {
     program = draft.program;
-    notice = <ResumedNotice programId={programId} />;
-  } else if (draft) {
-    notice = <StaleDraftNotice programId={programId} draft={draft} />;
+    notices.push(<ResumedNotice key="resumed" programId={programId} onDiscarded={restart} />);
   }
+  if (stale) notices.push(<StaleDraftNotice key="stale" programId={programId} draft={stale} />);
   return {
     kind: 'start',
-    start: { program, saved: head.program, baseRevisionId: head.revisionId, notice },
+    start: {
+      program,
+      saved: head.program,
+      baseRevisionId: head.revisionId,
+      notice: notices.length > 0 ? notices : null,
+    },
   };
 }
 
-function ResumedNotice({ programId }: { programId: string }) {
+function ResumedNotice(props: { programId: string; onDiscarded: () => void }) {
   const { programs } = useServices();
+  const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <div className="notice" role="status">
       <p>שוחזרה עריכה שלא נשמרה. היא עדיין לא גרסה שמורה של התוכנית.</p>
-      <button
-        type="button"
-        className="button"
-        onClick={() => {
-          void programs.clearEditorDraft(programId).then(() => location.reload());
-        }}
-      >
+      {failed && <p role="alert">המחיקה נכשלה. נסה שוב.</p>}
+      <button type="button" className="button" onClick={() => setAsking(true)}>
         זרוק את העריכה והתחל מהגרסה השמורה
       </button>
+      {asking && (
+        <ConfirmDialog
+          title="לזרוק את העריכה?"
+          confirmLabel="זרוק את העריכה"
+          cancelLabel="ביטול"
+          tone="danger"
+          onConfirm={() => {
+            setAsking(false);
+            programs
+              .clearEditorDraft(props.programId)
+              .then(props.onDiscarded)
+              .catch(() => setFailed(true));
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          <p>השינויים שלא נשמרו יימחקו ולא ניתן יהיה לשחזר אותם.</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
 
 function StaleDraftNotice({ programId, draft }: { programId: string; draft: EditorDraft }) {
   const { programs } = useServices();
-  const [status, setStatus] = useState<'idle' | 'saved' | 'failed'>('idle');
-  if (status === 'saved') return null;
+  const [status, setStatus] = useState<'idle' | 'deleted' | 'failed'>('idle');
+  const [asking, setAsking] = useState(false);
+  if (status === 'deleted') return null;
   return (
     <div className="notice" role="status">
       <p>
         נמצאה עריכה שלא נשמרה, אבל התוכנית השתנתה מאז (בחלון אחר או במכשיר אחר), ולכן היא לא נטענה
-        כדי לא לדרוס את הגרסה החדשה.
+        כדי לא לדרוס את הגרסה החדשה. היא שמורה בנפרד, ואפשר לשמור אותה כתוכנית חדשה.
       </p>
       {status === 'failed' && <p role="alert">הפעולה נכשלה. נסה שוב.</p>}
       <div className="program-details__actions">
@@ -137,7 +175,7 @@ function StaleDraftNotice({ programId, draft }: { programId: string; draft: Edit
             programs
               .saveAsCopy(programId, draft.program, `${draft.program.name.he} (עריכה)`)
               .then(async (copyId) => {
-                await programs.clearEditorDraft(programId);
+                await programs.clearStaleDraft(programId);
                 navigate({ screen: 'program', programId: copyId });
               })
               .catch(() => setStatus('failed'));
@@ -145,19 +183,28 @@ function StaleDraftNotice({ programId, draft }: { programId: string; draft: Edit
         >
           שמור אותה כתוכנית חדשה
         </button>
-        <button
-          type="button"
-          className="button"
-          onClick={() => {
-            programs
-              .clearEditorDraft(programId)
-              .then(() => setStatus('saved'))
-              .catch(() => setStatus('failed'));
-          }}
-        >
+        <button type="button" className="button" onClick={() => setAsking(true)}>
           מחק אותה
         </button>
       </div>
+      {asking && (
+        <ConfirmDialog
+          title="למחוק את העריכה שלא נשמרה?"
+          confirmLabel="מחק"
+          cancelLabel="ביטול"
+          tone="danger"
+          onConfirm={() => {
+            setAsking(false);
+            programs
+              .clearStaleDraft(programId)
+              .then(() => setStatus('deleted'))
+              .catch(() => setStatus('failed'));
+          }}
+          onCancel={() => setAsking(false)}
+        >
+          <p>העריכה תימחק ולא ניתן יהיה לשחזר אותה.</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

@@ -116,20 +116,9 @@ export function parseRevision(text: string): ProgramRevision {
   return decodeProgramRevision(value);
 }
 
-const PATH = /^programs\/(p-[0-9a-f]{12})\/(\d{6})\.json$/;
-
 /** Remote path of a revision. Depends only on immutable fields, so every retry targets one file. */
 export const revisionPath = (revision: Pick<ProgramRevision, 'programId' | 'revision'>): string =>
   `programs/${revision.programId}/${String(revision.revision).padStart(6, '0')}.json`;
-
-/** Program and number named by a repository path, or `null` if it is not a revision path. */
-export function parseRevisionPath(path: string): { programId: string; revision: number } | null {
-  const match = PATH.exec(path);
-  const revision = Number(match?.[2]);
-  return match?.[1] && revision >= 1 && revision <= MAX_REVISION
-    ? { programId: match[1], revision }
-    : null;
-}
 
 export const isProgramPath = (path: string): boolean => path.startsWith('programs/');
 

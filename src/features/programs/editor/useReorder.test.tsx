@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useReorder } from './useReorder.ts';
@@ -140,9 +140,13 @@ describe('useReorder', () => {
   it('ignores the movements of another pointer during a drag', () => {
     render(<List />);
     fireEvent.pointerDown(handle('a'), { pointerId: 1, pointerType: 'touch', clientY: 50 });
+    move('a', { pointerId: 1, pointerType: 'touch', clientY: 60 });
+    // A second finger travels far and lifts: neither may count as the drag's position.
+    move('a', { pointerId: 2, pointerType: 'touch', clientY: 350 });
     fireEvent.pointerUp(handle('a'), { pointerId: 2, pointerType: 'touch', clientY: 350 });
+    expect(handle('a').closest('li')?.dataset['dragging']).toBe('true');
+    fireEvent.pointerUp(handle('a'), { pointerId: 1, pointerType: 'touch', clientY: 60 });
     expect(order()).toEqual(['a', 'b', 'c', 'd']);
-    fireEvent.pointerCancel(handle('a'), { pointerId: 1 });
   });
 
   it('moves with the arrow keys as well, and stops at the ends', () => {
@@ -156,15 +160,23 @@ describe('useReorder', () => {
     expect(announced).toEqual(['הועבר למקום 3 מתוך 4']);
   });
 
+  it('gives the focus back to the handle after an arrow key moved the item', async () => {
+    render(<List />);
+    handle('b').focus();
+    fireEvent.keyDown(handle('b'), { key: 'ArrowDown' });
+    // Browsers drop the focus when a moved element is re-inserted: simulate that.
+    handle('b').blur();
+    expect(document.activeElement).toBe(document.body);
+    await vi.waitFor(() => expect(document.activeElement).toBe(handle('b')));
+  });
+
   it('scrolls the page while the pointer rests near the top or bottom edge of the screen', async () => {
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600);
     render(<List />);
     fireEvent.pointerDown(handle('a'), { pointerId: 1, pointerType: 'touch', clientY: 50 });
-    await act(async () => {
-      move('a', { pointerType: 'touch', clientY: 580 });
-      await new Promise((resolve) => setTimeout(resolve, 60));
-    });
+    move('a', { pointerType: 'touch', clientY: 580 });
+    await vi.waitFor(() => expect(scrollBy).toHaveBeenCalled());
     expect(scrollBy).toHaveBeenCalledWith(0, expect.any(Number));
     expect(scrollBy.mock.calls.every(([, y]) => y > 0)).toBe(true);
     fireEvent.pointerCancel(handle('a'), { pointerId: 1 });

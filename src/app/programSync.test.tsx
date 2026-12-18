@@ -88,6 +88,9 @@ describe('program synchronization on screen', () => {
       // The user's own version can be looked at without leaving.
       fireEvent.click(within(alert).getByText('הצג את הגרסה שלי'));
       expect(within(alert).getAllByText(/אימון A · פלג גוף עליון/).length).toBeGreaterThan(0);
+      // Both versions are on the screen at once: no id may be used twice.
+      const ids = [...document.querySelectorAll('[id]')].map((element) => element.id);
+      expect(ids.filter((id, index) => ids.indexOf(id) !== index)).toEqual([]);
 
       await click('שמור את הגרסה שלי כתוכנית חדשה');
       const dialog = await screen.findByRole('dialog');

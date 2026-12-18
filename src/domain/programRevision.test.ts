@@ -11,7 +11,6 @@ import {
   isProgramPath,
   missingExercises,
   parseRevision,
-  parseRevisionPath,
   revisionPath,
   serializeRevision,
   UnsupportedProgramVersionError,
@@ -130,25 +129,6 @@ describe('revision paths', () => {
     expect(revisionPath({ programId: PROGRAM_ID, revision: 100_000 })).toBe(
       'programs/p-0123456789ab/100000.json',
     );
-  });
-
-  it('are read back to the program and number they name', () => {
-    expect(parseRevisionPath('programs/p-0123456789ab/000012.json')).toEqual({
-      programId: PROGRAM_ID,
-      revision: 12,
-    });
-  });
-
-  it.each([
-    'sessions/2026/03/00000000-0000-4000-8000-000000000001.json',
-    'programs/abc/000001.json',
-    'programs/p-0123456789ab/1.json',
-    'programs/p-0123456789ab/000000.json',
-    'programs/p-0123456789ab/000001.txt',
-    'programs/p-0123456789ab/sub/000001.json',
-    'programs/p-0123456789ab/000001.json/extra',
-  ])('do not accept %s', (path) => {
-    expect(parseRevisionPath(path)).toBeNull();
   });
 
   it('are told apart from workout paths', () => {

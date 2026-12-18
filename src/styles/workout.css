@@ -141,7 +141,7 @@
 
 .weight {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 0.75rem;
   row-gap: 0.25rem;
@@ -157,10 +157,14 @@
   align-items: center;
   gap: 0.5rem;
   justify-self: end;
+  min-inline-size: 0;
 }
 
+/* The field gives way on the narrowest phones (320 px), where the two buttons and the unit would push the page wider than the screen. */
 .weight__control .weight__input {
+  flex: 0 1 5rem;
   inline-size: 5rem;
+  min-inline-size: 2.75rem;
   font-size: 1.375rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

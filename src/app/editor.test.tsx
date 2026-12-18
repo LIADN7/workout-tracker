@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setProgramName } from '../domain/programEditing.ts';
 import { createTestServices } from '../test/services.ts';
 import { App } from './App.tsx';
 
@@ -151,6 +152,10 @@ describe('the program editor', () => {
     // Back is preselected, but the user can still choose any exercise.
     expect(within(dialog).getByRole('button', { name: 'גב', pressed: true })).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /לחיצת חזה עם מוט/ })).toBeNull();
+    // The status line only counts; the button that clears the filter is not part of it.
+    for (const status of within(dialog).getAllByRole('status')) {
+      expect(status.textContent).not.toContain('נקה סינון');
+    }
     fireEvent.click(within(dialog).getByRole('button', { name: 'נקה סינון' }));
     expect(await within(dialog).findByRole('button', { name: /לחיצת חזה עם מוט/ })).toBeTruthy();
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'חיפוש תרגיל' }), {
@@ -345,7 +350,57 @@ describe('the program editor', () => {
       expect(await exerciseNames()).not.toContain('לחיצת חזה בישיבה במכונה');
       expect(saveButton().disabled).toBe(false);
 
+      // Throwing the edit away asks first, and "cancel" keeps it.
       fireEvent.click(screen.getByRole('button', { name: /זרוק את העריכה/ }));
+      const ask = await screen.findByRole('dialog', { name: 'לזרוק את העריכה?' });
+      fireEvent.click(within(ask).getByRole('button', { name: 'ביטול' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(await exerciseNames()).not.toContain('לחיצת חזה בישיבה במכונה');
+
+      fireEvent.click(screen.getByRole('button', { name: /זרוק את העריכה/ }));
+      fireEvent.click(
+        within(await screen.findByRole('dialog', { name: 'לזרוק את העריכה?' })).getByRole(
+          'button',
+          {
+            name: 'זרוק את העריכה',
+          },
+        ),
+      );
+      await vi.waitFor(() => expect(screen.queryByText(/שוחזרה עריכה/)).toBeNull());
+      expect(await exerciseNames()).toContain('לחיצת חזה בישיבה במכונה');
+      expect(saveButton().disabled).toBe(true);
+      expect(await next.services.programs.loadEditorDraft(programId)).toBeNull();
+    });
+
+    it('writes the last edits at once when the address changes, without waiting for the delay', async () => {
+      const { services, programId } = await openEditor();
+      fireEvent.click(await screen.findByRole('button', { name: /הסר תרגיל: לחיצת חזה בישיבה/ }));
+      expect(await services.programs.loadEditorDraft(programId)).toBeNull();
+      window.dispatchEvent(new Event('hashchange'));
+      await vi.waitFor(
+        async () => expect(await services.programs.loadEditorDraft(programId)).not.toBeNull(),
+        { timeout: 400 },
+      );
+    });
+
+    it('keeps what was typed while a save is running, and still counts it as unsaved', async () => {
+      const { services, programId } = await openEditor();
+      const save = services.programs.save.bind(services.programs);
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      vi.spyOn(services.programs, 'save').mockImplementation(async (...args) => {
+        await gate;
+        return save(...args);
+      });
+      fireEvent.click(await screen.findByRole('button', { name: /הסר תרגיל: לחיצת חזה בישיבה/ }));
+      fireEvent.click(saveButton());
+      // While the first save waits, another exercise is removed.
+      fireEvent.click(await screen.findByRole('button', { name: /הסר תרגיל: חתירה בישיבה/ }));
+      release();
+      await vi.waitFor(() => expect(services.programs.personal(programId)!.head.revision).toBe(2));
+      expect(await exerciseNames()).not.toContain('חתירה בישיבה');
+      expect(screen.getByText('יש שינויים שלא נשמרו')).toBeTruthy();
+      expect(saveButton().disabled).toBe(false);
     });
 
     it('keeps the edit when the program changed elsewhere, offering to save it as a new program', async () => {
@@ -364,6 +419,62 @@ describe('the program editor', () => {
       const names = services.programs.state.get().personal.map((item) => item.head.program.name.he);
       expect(names).toHaveLength(2);
       expect(names.some((name) => name.endsWith('(עריכה)'))).toBe(true);
+    });
+  });
+
+  describe('a draft of an older revision', () => {
+    /** A draft made from revision 1, after which the program moved on to revision 2. */
+    async function staleDraft() {
+      const context = createTestServices();
+      const { programs } = context.services;
+      await programs.load();
+      const programId = await programs.duplicate('ab', 'התוכנית שלי');
+      const base = programs.personal(programId)!.head;
+      await programs.saveEditorDraft(programId, {
+        baseRevisionId: base.revisionId,
+        program: setProgramName(base.program, 'עריכה שלא נשמרה'),
+      });
+      await programs.rename(programId, 'שם חדש');
+      await show(context, `#/programs/${programId}/edit`);
+      await screen.findByText(/נמצאה עריכה שלא נשמרה, אבל התוכנית השתנתה/);
+      return { ...context, programId };
+    }
+
+    it('is not loaded and not overwritten, and is offered as a new program', async () => {
+      const { services, programId } = await staleDraft();
+      // The editor shows the current head, not the old edit.
+      expect(screen.getByDisplayValue('שם חדש')).toBeTruthy();
+      expect(saveButton().disabled).toBe(true);
+      expect(await services.programs.loadEditorDraft(programId)).toBeNull();
+      expect((await services.programs.loadStaleDraft(programId))?.program.name.he).toBe(
+        'עריכה שלא נשמרה',
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'שמור אותה כתוכנית חדשה' }));
+      await vi.waitFor(() => expect(services.programs.state.get().personal).toHaveLength(2));
+      const names = services.programs.state.get().personal.map((item) => item.head.program.name.he);
+      expect(names).toContain('עריכה שלא נשמרה (עריכה)');
+      expect(await services.programs.loadStaleDraft(programId)).toBeNull();
+      // The program itself was not touched.
+      expect(services.programs.personal(programId)!.head.program.name.he).toBe('שם חדש');
+    });
+
+    it('is deleted only after a confirmation', async () => {
+      const { services, programId } = await staleDraft();
+      fireEvent.click(screen.getByRole('button', { name: 'מחק אותה' }));
+      const dialog = await screen.findByRole('dialog', { name: 'למחוק את העריכה שלא נשמרה?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'ביטול' }));
+      expect(await services.programs.loadStaleDraft(programId)).not.toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'מחק אותה' }));
+      fireEvent.click(
+        within(await screen.findByRole('dialog', { name: 'למחוק את העריכה שלא נשמרה?' })).getByRole(
+          'button',
+          { name: 'מחק' },
+        ),
+      );
+      await vi.waitFor(() => expect(screen.queryByText(/נמצאה עריכה שלא נשמרה/)).toBeNull());
+      expect(await services.programs.loadStaleDraft(programId)).toBeNull();
     });
   });
 
@@ -424,6 +535,31 @@ describe('the program editor', () => {
       await show(context, '#/programs');
       const link = await screen.findByRole('link', { name: /עוד לא נשמרה/ });
       expect(link.getAttribute('href')).toBe(`#/programs/${id}/edit`);
+    });
+
+    it('can be deleted from the library, after a confirmation', async () => {
+      const context = createTestServices();
+      await context.services.programs.load();
+      await context.services.programs.startNew('למחיקה');
+      await show(context, '#/programs');
+      await screen.findByRole('link', { name: /למחיקה/ });
+
+      fireEvent.click(screen.getByRole('button', { name: 'מחק טיוטה' }));
+      const dialog = await screen.findByRole('dialog', { name: 'למחוק את הטיוטה?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'ביטול' }));
+      expect(screen.getByRole('link', { name: /למחיקה/ })).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'מחק טיוטה' }));
+      fireEvent.click(
+        within(await screen.findByRole('dialog', { name: 'למחוק את הטיוטה?' })).getByRole(
+          'button',
+          {
+            name: 'מחק טיוטה',
+          },
+        ),
+      );
+      await vi.waitFor(() => expect(screen.queryByRole('link', { name: /למחיקה/ })).toBeNull());
+      expect(await context.services.programs.listNewDrafts()).toEqual([]);
     });
   });
 });

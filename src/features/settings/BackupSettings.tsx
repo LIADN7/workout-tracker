@@ -26,6 +26,10 @@ const workouts = (count: number): string => (count === 1 ? 'אימון אחד' :
 const revisions = (count: number): string =>
   count === 1 ? 'גרסה אחת של תוכנית' : `${count} גרסאות של תוכניות`;
 
+/** Agreement for a count of program revisions: `one` follows "גרסה אחת", `many` follows the number. */
+const agreeRevisions = (count: number, one: string, many: string): string =>
+  `${revisions(count)} ${count === 1 ? one : many}`;
+
 /** Hebrew agreement: `one` describes a single workout, `many` several. */
 const agree = (count: number, one: string, many: string): string =>
   `${workouts(count)} ${count === 1 ? one : many}`;
@@ -153,9 +157,7 @@ function ExportResult({ state }: { state: ExportState }) {
         ` ו־${state.programs === 1 ? 'תוכנית אישית אחת' : `${state.programs} תוכניות אישיות`} (${revisions(state.programRevisions)})`}
       .
       {state.programRevisionsNotSynchronized > 0 &&
-        ` ${revisions(state.programRevisionsNotSynchronized)} ${
-          state.programRevisionsNotSynchronized === 1 ? 'עוד לא סונכרנה' : 'עוד לא סונכרנו'
-        }.`}
+        ` ${agreeRevisions(state.programRevisionsNotSynchronized, 'עוד לא סונכרנה', 'עוד לא סונכרנו')}.`}
       {state.notSynchronized > 0 &&
         (state.notSynchronized === state.sessions
           ? ` ${state.sessions === 1 ? 'הוא עוד לא סונכרן' : 'אף אחד מהם עוד לא סונכרן'}.`
@@ -198,12 +200,13 @@ function RestoreResult(props: {
           {nothing && 'לא נוסף דבר.'}
           {added.length === 1 && 'שוחזר אימון אחד. '}
           {added.length > 1 && `שוחזרו ${added.length} אימונים. `}
-          {programs.added > 0 && `שוחזרו ${revisions(programs.added)}. `}
+          {programs.added === 1 && 'שוחזרה גרסה אחת של תוכנית. '}
+          {programs.added > 1 && `שוחזרו ${programs.added} גרסאות של תוכניות. `}
           {!nothing && 'הם יסונכרנו כשתהיה מחובר ל־GitHub.'}
           {conflicts > 0 &&
             ` ${agree(conflicts, 'עם תוכן שונה נשאר כמו שהוא.', 'עם תוכן שונה נשארו כמו שהם.')}`}
           {programs.conflicts + programs.unlinked > 0 &&
-            ` ${revisions(programs.conflicts + programs.unlinked)} לא נוספו כי הן מתנגשות עם גרסה קיימת במכשיר או שההיסטוריה שלהן חסרה.`}
+            ` ${agreeRevisions(programs.conflicts + programs.unlinked, 'לא נוספה כי היא מתנגשת עם גרסה קיימת במכשיר או שההיסטוריה שלה חסרה', 'לא נוספו כי הן מתנגשות עם גרסה קיימת במכשיר או שההיסטוריה שלהן חסרה')}.`}
         </p>
       );
     }
@@ -239,14 +242,28 @@ function RestorePreviewNotice(props: {
         'מגרסה חדשה יותר של האפליקציה: לא ייטען',
         'מגרסה חדשה יותר של האפליקציה: לא ייטענו',
       ),
-    preview.programs.added > 0 && `${revisions(preview.programs.added)} חדשות: יתווספו למכשיר`,
-    preview.programs.identical > 0 && `${revisions(preview.programs.identical)} כבר נמצאות במכשיר`,
+    preview.programs.added > 0 &&
+      agreeRevisions(preview.programs.added, 'חדשה: תתווסף למכשיר', 'חדשות: יתווספו למכשיר'),
+    preview.programs.identical > 0 &&
+      agreeRevisions(preview.programs.identical, 'כבר נמצאת במכשיר', 'כבר נמצאות במכשיר'),
     preview.programs.conflicts > 0 &&
-      `${revisions(preview.programs.conflicts)} מתנגשות עם גרסה אחרת שכבר קיימת במכשיר: הגרסה שבמכשיר נשארת`,
+      agreeRevisions(
+        preview.programs.conflicts,
+        'מתנגשת עם גרסה אחרת שכבר קיימת במכשיר: הגרסה שבמכשיר נשארת',
+        'מתנגשות עם גרסה אחרת שכבר קיימת במכשיר: הגרסה שבמכשיר נשארת',
+      ),
     preview.programs.unlinked > 0 &&
-      `${revisions(preview.programs.unlinked)} בלי ההיסטוריה שלהן: לא ייטענו`,
+      agreeRevisions(
+        preview.programs.unlinked,
+        'בלי ההיסטוריה שלה: לא תיטען',
+        'בלי ההיסטוריה שלהן: לא ייטענו',
+      ),
     preview.invalidRevisions + preview.unsupportedRevisions > 0 &&
-      `${revisions(preview.invalidRevisions + preview.unsupportedRevisions)} לא תקינות או מגרסה חדשה יותר: לא ייטענו`,
+      agreeRevisions(
+        preview.invalidRevisions + preview.unsupportedRevisions,
+        'לא תקינה או מגרסה חדשה יותר: לא תיטען',
+        'לא תקינות או מגרסה חדשה יותר: לא ייטענו',
+      ),
   ].filter((line) => line !== false);
   const addable = preview.added + preview.programs.added;
   return (

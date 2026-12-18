@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PersonalProgram, TemplateEntry } from '../../application/programService.ts';
 import { AppShell } from '../../components/AppShell.tsx';
+import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { navigate, routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
@@ -17,6 +18,8 @@ export function ProgramsScreen() {
   const state = useObservable(programs.state);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [drafts, setDrafts] = useState<{ programId: string; name: string }[]>([]);
+  const [discarding, setDiscarding] = useState<{ programId: string; name: string } | null>(null);
+  const [discardFailed, setDiscardFailed] = useState(false);
   useEffect(() => {
     let current = true;
     void programs.listNewDrafts().then((found) => current && setDrafts(found));
@@ -79,6 +82,16 @@ export function ProgramsScreen() {
                     detail="עדיין לא נשמרה. אפשר להמשיך לערוך."
                     tags={['טיוטה']}
                   />
+                  <button
+                    type="button"
+                    className="text-button text-button--danger"
+                    onClick={() => {
+                      setDiscardFailed(false);
+                      setDiscarding(draft);
+                    }}
+                  >
+                    מחק טיוטה
+                  </button>
                 </li>
               ))}
             </ul>
@@ -149,6 +162,30 @@ export function ProgramsScreen() {
         </a>
       </div>
 
+      {discarding && (
+        <ConfirmDialog
+          title="למחוק את הטיוטה?"
+          confirmLabel="מחק טיוטה"
+          cancelLabel="ביטול"
+          tone="danger"
+          onConfirm={() => {
+            const target = discarding;
+            programs
+              .clearEditorDraft(target.programId)
+              .then(() => {
+                setDrafts((current) =>
+                  current.filter((item) => item.programId !== target.programId),
+                );
+                setDiscarding(null);
+              })
+              .catch(() => setDiscardFailed(true));
+          }}
+          onCancel={() => setDiscarding(null)}
+        >
+          <p>התוכנית "{discarding.name}" עוד לא נשמרה. אחרי המחיקה אי אפשר לשחזר אותה.</p>
+          {discardFailed && <p role="alert">המחיקה נכשלה. נסה שוב.</p>}
+        </ConfirmDialog>
+      )}
       {dialog?.kind === 'new' && (
         <NameDialog
           title="תוכנית חדשה"

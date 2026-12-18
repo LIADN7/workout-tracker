@@ -7,6 +7,7 @@ import {
   DROP_SET_NOTE,
   groupWithNext,
   MAX_DAYS,
+  MAX_GROUPS,
   moveExerciseInGroup,
   moveGroup,
   NEW_DAY_TITLE,
@@ -490,6 +491,39 @@ describe('program editing', () => {
       expect(programProblems(value, catalog)).toEqual([{ kind: 'empty-day', dayId: 'd-00000001' }]);
       const filled = addExercise(value, 'd-00000001', exercise('push-up'), sequence());
       expect(programProblems(filled, catalog)).toEqual([]);
+    });
+
+    it('stops adding at the number of groups a workout can hold', () => {
+      const ids = sequence();
+      let value = program();
+      const dayId = dayA(value).id;
+      while (dayA(value).groups.length < MAX_GROUPS) {
+        value = addExercise(value, dayId, exercise('push-up'), ids);
+      }
+      expect(programProblems(value, catalog)).toEqual([]);
+      expect(addExercise(value, dayId, exercise('push-up'), ids)).toEqual(value);
+    });
+
+    it('does not take apart a superset when its parts would not fit', () => {
+      const ids = sequence();
+      let value = program();
+      const dayId = dayA(value).id;
+      value = groupWithNext(value, dayId, dayA(value).groups[0]!.id);
+      while (dayA(value).groups.length < MAX_GROUPS) {
+        value = addExercise(value, dayId, exercise('push-up'), ids);
+      }
+      const superset = dayA(value).groups.find((group) => group.kind === 'superset')!;
+      expect(ungroup(value, dayId, superset.id, ids)).toEqual(value);
+    });
+
+    it('names the day that has more groups than a workout can hold', () => {
+      const value = program();
+      const day = dayA(value);
+      const template = day.groups[0]!;
+      while (day.groups.length <= MAX_GROUPS) {
+        day.groups.push({ ...structuredClone(template), id: `extra-${day.groups.length}` });
+      }
+      expect(programProblems(value, catalog)).toEqual([{ kind: 'too-many-groups', dayId: day.id }]);
     });
 
     it('reports content that the decoder rejects', () => {

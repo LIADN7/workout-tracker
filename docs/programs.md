@@ -4,6 +4,8 @@ How a user works with programs, and the rules behind it. Content of the template
 [program-templates.md](program-templates.md). Storage: [data-format.md](data-format.md#personal-programs).
 Synchronization: [synchronization.md](synchronization.md#personal-programs).
 
+![Home with a personal program, program library, a locked template, the editor, exercise settings, a superset, dragging, the exercise picker, an exercise with its muscle map, and the filtered library (375 px wide, Chromium emulation, Batch 6)](screens-batch6.png)
+
 ## What the user can do
 
 | Where                                        | What                                                                                          |
@@ -60,6 +62,11 @@ Rules that the editor enforces (in `src/domain/programEditing.ts`, with tests):
   browser's Back button cannot be held back; the draft covers it.
 - If the program changed meanwhile (another tab, a synchronization), saving is refused, nothing is
   overwritten, and the edit can be saved as a **new program**.
+- A draft that was started from an older revision is never loaded over the newer program and never
+  overwritten by the next autosave: it is parked under its own key, announced when the editor opens,
+  and can be saved as a new program or deleted after a confirmation. Only the most recent parked
+  draft of a program is kept. Throwing away a resumed draft, and deleting the draft of a program
+  that was never saved, also ask first.
 - A new program started with **תוכנית חדשה** exists only as a draft until its first save, and is listed
   in the library meanwhile.
 - A save is shown as saved only after the IndexedDB transaction has committed.

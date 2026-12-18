@@ -214,7 +214,7 @@ export function ProgramScreen({
           onCancel={() => setDialog(null)}
         >
           <p>
-            יווצרת תוכנית אישית חדשה עם הגרסה האחרונה שלך. היא תועלה למאגר בנפרד. התוכנית הנוכחית
+            תיווצר תוכנית אישית חדשה עם הגרסה האחרונה שלך. היא תועלה למאגר בנפרד. התוכנית הנוכחית
             ממשיכה להציג את הגרסה שבמאגר, ושום קובץ במאגר לא ישתנה.
           </p>
         </ConfirmDialog>
@@ -292,7 +292,7 @@ function SyncIssueNotice(props: {
   const { program, connected, syncing, catalog, onKeepMine, onRetry } = props;
   const issue = program.lineage.tailIssue;
   if (program.conflict) {
-    const mine = program.conflict.tips[0];
+    const versions = program.conflict.tips;
     return (
       <div className="notice notice--error" role="alert">
         <p>
@@ -303,15 +303,15 @@ function SyncIssueNotice(props: {
             שמור את הגרסה שלי כתוכנית חדשה
           </button>
         </div>
-        {mine && (
-          <details className="disclosure">
+        {versions.map((version, index) => (
+          <details className="disclosure" key={version.revisionId}>
             <summary>
-              הצג את הגרסה שלי
+              {versions.length === 1 ? 'הצג את הגרסה שלי' : `הצג את הגרסה שלי ${index + 1}`}
               <Icon name="chevron" />
             </summary>
-            <ProgramOverview program={mine.program} catalog={catalog} />
+            <ProgramOverview program={version.program} catalog={catalog} />
           </details>
-        )}
+        ))}
       </div>
     );
   }

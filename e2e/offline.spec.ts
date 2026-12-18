@@ -121,6 +121,43 @@ test.describe('offline application shell', () => {
       .toBeGreaterThan(0);
   });
 
+  test('creates, edits and keeps personal programs while the origin is unreachable', async ({
+    page,
+  }) => {
+    const errors = trackErrors(page);
+    await page.goto(server.url('#/programs'));
+    await waitForControl(page);
+    // The pictures are downloaded in the background; wait for them so that offline is complete.
+    const pictures = (await readdir(join(DIST, 'exercises'))).length;
+    await expect
+      .poll(async () => (await cachedUrls(page, MEDIA_CACHE_PREFIX)).length)
+      .toBe(pictures);
+    await server.close();
+
+    // Offline: copy a template, edit it, save, reload.
+    await page.reload();
+    const template = page.locator('.program-template').filter({
+      has: page.getByRole('link', { name: /^אימון AB(?!C)/ }),
+    });
+    await template.getByRole('button', { name: /שכפל לתוכנית אישית/ }).click();
+    await page.getByRole('dialog').getByRole('textbox', { name: 'שם התוכנית' }).fill('בלי רשת');
+    await page.getByRole('dialog').getByRole('button', { name: 'שכפל' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'בלי רשת' })).toBeVisible();
+    await page.getByRole('link', { name: 'עריכת תוכנית' }).click();
+    await page.getByRole('button', { name: 'הסר תרגיל: לחיצת חזה בישיבה במכונה' }).click();
+    await page.getByRole('button', { name: 'שמור תוכנית' }).click();
+    await expect(page.getByText('נשמר במכשיר')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText('אין שינויים')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'לחיצת חזה בישיבה במכונה' }),
+    ).toHaveCount(0);
+    await page.getByRole('link', { name: 'חזרה לתוכנית' }).click();
+    await expect(page.locator('.sync-badge')).toHaveText('רק במכשיר הזה');
+    expect(errors).toEqual([]);
+  });
+
   test('reloads fully styled and without errors while offline', async ({ page }) => {
     const errors = trackErrors(page);
     await page.goto(server.url());

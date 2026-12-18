@@ -57,11 +57,12 @@ export class BackupService {
 
   async createExport(): Promise<BackupExport> {
     const { store, now, timeZone } = this.deps;
-    const [{ sessions, unreadable }, pending, { revisions: programStates }] = await Promise.all([
+    const [{ sessions, unreadable }, pending, programSnapshot] = await Promise.all([
       store.listSessions(),
       this.deps.notSynchronized(),
       this.deps.programs.load(),
     ]);
+    const { revisions: programStates, unreadable: unreadablePrograms } = programSnapshot;
     // A revision that was set aside after a conflict lives on in the program made from it.
     const kept = programStates.filter(({ forkedTo }) => forkedTo === null);
     const programsPending = new Set(
@@ -80,7 +81,7 @@ export class BackupService {
       }),
       sessions: sessions.length,
       notSynchronized,
-      unreadable,
+      unreadable: unreadable + unreadablePrograms,
       programs: new Set(kept.map(({ revision }) => revision.programId)).size,
       programRevisions: kept.length,
       programRevisionsNotSynchronized: programsPending.size,
@@ -133,11 +134,17 @@ export class BackupService {
    * synchronized.
    */
   async restore(preview: RestorePreview): Promise<BackupRestoreOutcome> {
+    // Each step finishes its own bookkeeping, so a failure of the second leaves the first complete.
     const sessions = await this.deps.store.restoreSessions(preview.sessions);
+    if (sessions.added.length > 0) {
+      await this.deps.history.reload();
+      this.deps.onRestored();
+    }
     const programs = await this.deps.programs.restoreRevisions(preview.revisions);
-    if (sessions.added.length > 0) await this.deps.history.reload();
-    if (programs.added > 0) await this.deps.onProgramsRestored();
-    if (sessions.added.length > 0 || programs.added > 0) this.deps.onRestored();
+    if (programs.added > 0) {
+      await this.deps.onProgramsRestored();
+      this.deps.onRestored();
+    }
     return { ...sessions, programs };
   }
 }

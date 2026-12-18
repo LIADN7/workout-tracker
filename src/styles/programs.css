@@ -556,3 +556,25 @@
   padding: var(--space);
   overflow-y: auto;
 }
+
+/* Smaller pictures in the editor, so that the names of exercises keep room on narrow screens. */
+.er .exercise__thumb {
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+}
+
+@media (max-width: 22.5rem) {
+  .er .exercise__thumb {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+  }
+}
+
+.program-list--plain > li {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.program-list--plain > li > .text-button {
+  justify-self: start;
+}

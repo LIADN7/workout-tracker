@@ -1,4 +1,9 @@
-import { decodeEditorDraft, editorDraftKey, type EditorDraft } from '../domain/editorDraft.ts';
+import {
+  decodeEditorDraft,
+  editorDraftKey,
+  staleDraftKey,
+  type EditorDraft,
+} from '../domain/editorDraft.ts';
 import type { ExerciseCatalog } from '../domain/exercise.ts';
 import { createId, createShortId } from '../domain/identity.ts';
 import { StaleProgramError, type PreferenceStore, type ProgramStore } from '../domain/ports.ts';
@@ -319,6 +324,32 @@ export class ProgramService {
   async saveEditorDraft(programId: string, draft: Omit<EditorDraft, 'updatedAt'>): Promise<void> {
     const value: EditorDraft = { ...draft, updatedAt: new Date(this.deps.now()).toISOString() };
     await this.deps.preferences.write(editorDraftKey(programId), value);
+  }
+
+  /**
+   * A draft that was started from a revision that is no longer the head is moved out of the way:
+   * the editor's own autosave writes to the normal key and must never replace it. It waits until
+   * the user saves it as a new program or deletes it.
+   */
+  async parkEditorDraft(programId: string): Promise<EditorDraft | null> {
+    const draft = await this.loadEditorDraft(programId);
+    if (draft === null) return null;
+    await this.deps.preferences.write(staleDraftKey(programId), draft);
+    await this.deps.preferences.write(editorDraftKey(programId), null);
+    return draft;
+  }
+
+  async loadStaleDraft(programId: string): Promise<EditorDraft | null> {
+    try {
+      const value = await this.deps.preferences.read(staleDraftKey(programId));
+      return value === undefined || value === null ? null : decodeEditorDraft(value);
+    } catch {
+      return null;
+    }
+  }
+
+  async clearStaleDraft(programId: string): Promise<void> {
+    await this.deps.preferences.write(staleDraftKey(programId), null);
   }
 
   async clearEditorDraft(programId: string): Promise<void> {

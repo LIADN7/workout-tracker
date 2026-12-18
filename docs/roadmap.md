@@ -86,7 +86,7 @@ the owner to review and merge.
 | 6.2       | Four immutable templates, personal programs as immutable revisions, IndexedDB v3, per-device active program, library  | Implemented, tested locally        |
 | 6.3       | Visual program editor: replace, reorder by drag and by buttons, supersets, prescriptions, days, drafts, explicit save | Implemented, tested locally        |
 | 6.4       | Program synchronization with parent-linked revisions and conflict handling, backup version 2                          | Implemented, tested against a mock |
-| 6.5       | Integrated tests, manual UI review, upgrade simulation, documentation                                                 | In progress                        |
+| 6.5       | Integrated tests, manual UI review, upgrade simulation, review fixes, documentation                                   | Implemented, tested locally        |
 
 What was decided and where it is documented:
 
@@ -126,6 +126,14 @@ What was decided and where it is documented:
 - Rolling back to the previous deployment needs the browser to run the new version once more: see
   [data-format.md](data-format.md#upgrading-the-database-version-2-to-3).
 - The rest timer still starts by hand, as before.
+- A synchronization run stops before it pulls if uploading a revision fails for a reason other than a
+  conflict (for example a network error), as it already did for workouts. The next run starts again.
+- A revision that would need a request body larger than the API accepts is reported as a conflict
+  rather than as too large. The editor limits a day to 50 exercise groups, which keeps files far below that.
+- Revisions that were set aside after a conflict stay in IndexedDB; only the copy made from them is
+  visible, and no screen lists the set-aside intermediate revisions.
+- After removing an exercise in the editor, keyboard focus is not moved to a neighbouring row: the
+  button that had it is gone, so the browser falls back to the page. Moves keep focus on their button.
 - Not included, as before: charts, editing or deleting workouts, background synchronization.
 
 ## Working method

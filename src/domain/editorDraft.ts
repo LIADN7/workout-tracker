@@ -17,3 +17,6 @@ export const decodeEditorDraft = object({
 export type EditorDraft = Infer<typeof decodeEditorDraft>;
 
 export const editorDraftKey = (programId: string): string => `editorDraft:${programId}`;
+
+/** Where an outdated draft waits for a decision, so that the editor's own draft cannot replace it. */
+export const staleDraftKey = (programId: string): string => `editorDraftStale:${programId}`;
