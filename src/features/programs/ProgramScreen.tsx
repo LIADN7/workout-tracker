@@ -145,6 +145,15 @@ export function ProgramScreen({
             <Icon name="copy" />
             שכפל לתוכנית אישית
           </button>
+          {personal && !archived && usable && (
+            <a
+              className="button button--primary"
+              href={routeHref({ screen: 'program-edit', programId })}
+            >
+              <Icon name="edit" />
+              עריכת תוכנית
+            </a>
+          )}
           {personal && (
             <>
               <button type="button" className="button" onClick={() => setDialog('rename')}>

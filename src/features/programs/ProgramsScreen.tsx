@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PersonalProgram, TemplateEntry } from '../../application/programService.ts';
 import { AppShell } from '../../components/AppShell.tsx';
 import { Icon } from '../../components/Icon.tsx';
@@ -8,13 +8,21 @@ import { useObservable, useServices } from '../shared/services.ts';
 import { NameDialog } from './NameDialog.tsx';
 import { describeProgram } from './programText.ts';
 
-type Dialog = { kind: 'duplicate'; sourceId: string; name: string } | null;
+type Dialog = { kind: 'duplicate'; sourceId: string; name: string } | { kind: 'new' } | null;
 
 /** The program library: the active program, personal programs, locked templates and the archive. */
 export function ProgramsScreen() {
   const { programs } = useServices();
   const state = useObservable(programs.state);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [drafts, setDrafts] = useState<{ programId: string; name: string }[]>([]);
+  useEffect(() => {
+    let current = true;
+    void programs.listNewDrafts().then((found) => current && setDrafts(found));
+    return () => {
+      current = false;
+    };
+  }, [programs]);
   const live = state.personal.filter(({ head }) => !head.archived);
   const archived = state.personal.filter(({ head }) => head.archived);
   const activeId = state.active.program.id;
@@ -52,6 +60,28 @@ export function ProgramsScreen() {
           <h2 id="programs-personal" className="program-library__heading">
             התוכניות שלי
           </h2>
+          <button
+            type="button"
+            className="button button--primary program-library__new"
+            onClick={() => setDialog({ kind: 'new' })}
+          >
+            <Icon name="plus" />
+            תוכנית חדשה
+          </button>
+          {drafts.length > 0 && (
+            <ul className="program-list program-list--plain">
+              {drafts.map((draft) => (
+                <li key={draft.programId}>
+                  <ProgramCard
+                    href={routeHref({ screen: 'program-edit', programId: draft.programId })}
+                    title={draft.name}
+                    detail="עדיין לא נשמרה. אפשר להמשיך לערוך."
+                    tags={['טיוטה']}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
           {live.length === 0 ? (
             <p className="program-library__empty">
               עוד אין תוכניות אישיות. שכפל תבנית כדי להתחיל ולערוך אותה כרצונך.
@@ -118,6 +148,19 @@ export function ProgramsScreen() {
         </a>
       </div>
 
+      {dialog?.kind === 'new' && (
+        <NameDialog
+          title="תוכנית חדשה"
+          initialName="התוכנית שלי"
+          confirmLabel="התחל לערוך"
+          errorText="לא הצלחנו לשמור את הטיוטה במכשיר. נסה שוב."
+          onCancel={() => setDialog(null)}
+          onConfirm={async (name) => {
+            const programId = await programs.startNew(name);
+            navigate({ screen: 'program-edit', programId });
+          }}
+        />
+      )}
       {dialog?.kind === 'duplicate' && (
         <NameDialog
           title="שכפול לתוכנית אישית"

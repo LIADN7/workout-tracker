@@ -5,6 +5,7 @@ import { ExerciseDetailScreen } from '../features/exercises/ExerciseDetailScreen
 import { ExerciseLibraryScreen } from '../features/exercises/ExerciseLibraryScreen.tsx';
 import { DayScreen } from '../features/home/DayScreen.tsx';
 import { HomeScreen } from '../features/home/HomeScreen.tsx';
+import { ProgramEditorScreen } from '../features/programs/ProgramEditorScreen.tsx';
 import { ProgramScreen } from '../features/programs/ProgramScreen.tsx';
 import { ProgramsScreen } from '../features/programs/ProgramsScreen.tsx';
 import { HistoryScreen } from '../features/history/HistoryScreen.tsx';
@@ -82,9 +83,8 @@ function Screen({ route, catalog }: ScreenProps) {
       return <ProgramsScreen />;
     case 'program':
       return <ProgramScreen programId={route.programId} />;
-    // The editor arrives in Batch 6.3; until then the program is shown read-only.
     case 'program-edit':
-      return <ProgramScreen programId={route.programId} />;
+      return <ProgramEditorScreen programId={route.programId} />;
     case 'home':
       return <HomeScreen />;
   }

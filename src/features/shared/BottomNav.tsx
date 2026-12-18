@@ -1,4 +1,5 @@
 import { Icon, type IconName } from '../../components/Icon.tsx';
+import { guardLink } from '../../navigation/leaveGuard.ts';
 import { routeHref, type Route } from '../../navigation/router.ts';
 import { formatProgress } from './format.ts';
 import { useObservable, useServices } from './services.ts';
@@ -20,7 +21,11 @@ export function BottomNav({ current }: { current: Tab }) {
   return (
     <>
       {state.status === 'active' && (
-        <a className="resume-bar" href={routeHref({ screen: 'workout' })}>
+        <a
+          className="resume-bar"
+          href={routeHref({ screen: 'workout' })}
+          onClick={(event) => guardLink(event, routeHref({ screen: 'workout' }))}
+        >
           <span className="resume-bar__pulse" aria-hidden="true" />
           <span className="resume-bar__text">
             <strong>המשך אימון {state.workout.day.label}</strong>
@@ -31,7 +36,12 @@ export function BottomNav({ current }: { current: Tab }) {
       )}
       <nav className="bottom-nav" aria-label="ניווט ראשי">
         {TABS.map(({ tab, label, icon, route }) => (
-          <a key={tab} href={routeHref(route)} aria-current={tab === current ? 'page' : undefined}>
+          <a
+            key={tab}
+            href={routeHref(route)}
+            aria-current={tab === current ? 'page' : undefined}
+            onClick={(event) => guardLink(event, routeHref(route))}
+          >
             <Icon name={icon} />
             {label}
           </a>
