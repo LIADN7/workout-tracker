@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { AppShell } from '../components/AppShell.tsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
+import { ExerciseDetailScreen } from '../features/exercises/ExerciseDetailScreen.tsx';
+import { ExerciseLibraryScreen } from '../features/exercises/ExerciseLibraryScreen.tsx';
 import { DayScreen } from '../features/home/DayScreen.tsx';
 import { HomeScreen } from '../features/home/HomeScreen.tsx';
 import { HistoryScreen } from '../features/history/HistoryScreen.tsx';
@@ -29,7 +31,7 @@ export function App({ services }: { services: Services }) {
   return (
     <ServicesContext value={services}>
       <ErrorBoundary key={hash} fallback={<BrokenScreen />}>
-        <Screen route={parseRoute(hash)} program={services.program} />
+        <Screen route={parseRoute(hash)} program={services.program} catalog={services.catalog} />
       </ErrorBoundary>
     </ServicesContext>
   );
@@ -49,7 +51,9 @@ function BrokenScreen() {
   );
 }
 
-function Screen({ route, program }: { route: Route; program: Services['program'] }) {
+type ScreenProps = { route: Route; program: Services['program']; catalog: Services['catalog'] };
+
+function Screen({ route, program, catalog }: ScreenProps) {
   switch (route.screen) {
     case 'day': {
       const day = findDay(program, route.dayId);
@@ -65,6 +69,16 @@ function Screen({ route, program }: { route: Route; program: Services['program']
       return <ProgressScreen />;
     case 'settings':
       return <SettingsScreen />;
+    case 'exercises':
+      return <ExerciseLibraryScreen />;
+    case 'exercise': {
+      const exercise = catalog.get(route.exerciseId);
+      return exercise ? <ExerciseDetailScreen exercise={exercise} /> : <ExerciseLibraryScreen />;
+    }
+    // Program screens arrive in Batch 6.2.
+    case 'programs':
+    case 'program':
+    case 'program-edit':
     case 'home':
       return <HomeScreen />;
   }

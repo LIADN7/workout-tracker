@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createExerciseCatalog } from '../domain/exercise.ts';
 import { createProgram, type PlannedExercise } from '../domain/program.ts';
 import { abcProgramSource } from './abcProgram.ts';
+import abcGolden from './golden/abcProgram.json';
+import originalExercises from './golden/originalExercises.json';
 import { exerciseSource } from './exercises.ts';
 import { abcProgram, exerciseCatalog } from './library.ts';
 
@@ -86,13 +88,21 @@ describe('ABC program', () => {
     for (const exercise of exerciseCatalog.values()) expect(exercise.name.he).not.toContain('רשות');
   });
 
-  it('uses every catalog exercise', () => {
+  it('uses exactly the twenty exercises of the first release', () => {
     const used = new Set(
       abcProgram.days.flatMap((day) =>
         day.groups.flatMap((group) => group.exercises.map((exercise) => exercise.exerciseId)),
       ),
     );
-    expect([...used].sort()).toEqual([...exerciseCatalog.keys()].sort());
+    expect([...used].sort()).toEqual(originalExercises.map(({ id }) => id).sort());
+  });
+
+  it('is byte for byte the program of the first release', () => {
+    // The golden file was written from the released source. Any change to the content of the
+    // program must be a new program version, never an edit of this one.
+    expect(abcProgramSource).toEqual(abcGolden);
+    expect(JSON.parse(JSON.stringify(abcProgram))).toEqual(abcGolden);
+    expect(abcProgram.version).toBe(1);
   });
 });
 

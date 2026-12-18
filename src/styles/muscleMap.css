@@ -1,0 +1,163 @@
+/* Body map (front and back figure with the trained muscles highlighted) ------------------------- */
+
+.muscle-map {
+  /* Neutral figure: light grey-blue with a thin outline. */
+  --muscle-map-body: #e9eef3;
+  --muscle-map-none: #d3dde6;
+  --muscle-map-line: #6d8297;
+  --muscle-map-detail: #a3b3c2;
+  /* Primary: solid red, at least 3:1 against the neutral fill. */
+  --muscle-map-primary: #c8352b;
+  --muscle-map-primary-line: #8c231b;
+  /* Secondary: pale red with diagonal hatch lines, so it never relies on colour alone. */
+  --muscle-map-secondary-bg: #fce6e3;
+  --muscle-map-secondary-line: #d0453b;
+
+  display: grid;
+  gap: 0.75rem;
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  margin-inline: auto;
+}
+
+.muscle-map__views {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.muscle-map__view {
+  display: grid;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  justify-items: center;
+}
+
+.muscle-map__svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-inline-size: 13rem;
+}
+
+.muscle-map__caption {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+/* Figure ------------------------------------------------------------------------------------- */
+
+.muscle-map__body,
+.muscle-map__outline {
+  stroke: var(--muscle-map-line);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.muscle-map__body {
+  fill: var(--muscle-map-body);
+}
+
+.muscle-map__outline {
+  fill: none;
+}
+
+.muscle-map__detail {
+  fill: none;
+  stroke: var(--muscle-map-detail);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+
+/* Muscle regions ----------------------------------------------------------------------------- */
+
+.muscle {
+  stroke: var(--muscle-map-line);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+
+/* The secondary fill is the hatch pattern, set through the fill attribute because its id is unique per
+   instance; only the outline is styled here. */
+.muscle[data-state='secondary'] {
+  stroke: var(--muscle-map-secondary-line);
+}
+
+.muscle[data-state='none'],
+.muscle-map__swatch-fill[data-state='none'] {
+  fill: var(--muscle-map-none);
+}
+
+.muscle[data-state='primary'],
+.muscle-map__swatch-fill[data-state='primary'] {
+  fill: var(--muscle-map-primary);
+  stroke: var(--muscle-map-primary-line);
+}
+
+.muscle-map__hatch-bg {
+  fill: var(--muscle-map-secondary-bg);
+}
+
+.muscle-map__hatch-line {
+  stroke: var(--muscle-map-secondary-line);
+}
+
+/* Legend and text ---------------------------------------------------------------------------- */
+
+.muscle-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem 1rem;
+  font-size: 0.875rem;
+}
+
+.muscle-map__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.muscle-map__swatch {
+  flex: none;
+  inline-size: 1.75rem;
+  block-size: 1rem;
+}
+
+.muscle-map__swatch-fill {
+  stroke: var(--muscle-map-line);
+  stroke-width: 0.8;
+}
+
+.muscle-map__swatch-fill[data-state='secondary'] {
+  stroke: var(--muscle-map-secondary-line);
+}
+
+.muscle-map__list {
+  font-size: 0.9375rem;
+}
+
+.muscle-map__list-label {
+  font-weight: 700;
+}
+
+.muscle-map__note {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+/* Forced colours: system colours replace the palette; fill and hatch still tell the states apart. */
+@media (forced-colors: active) {
+  .muscle-map {
+    --muscle-map-body: Canvas;
+    --muscle-map-none: Canvas;
+    --muscle-map-line: CanvasText;
+    --muscle-map-detail: GrayText;
+    --muscle-map-primary: Highlight;
+    --muscle-map-primary-line: CanvasText;
+    --muscle-map-secondary-bg: Canvas;
+    --muscle-map-secondary-line: CanvasText;
+  }
+}

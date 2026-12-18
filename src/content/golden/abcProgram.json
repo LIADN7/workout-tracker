@@ -1,0 +1,973 @@
+{
+  "schemaVersion": 1,
+  "id": "abc",
+  "version": 1,
+  "name": {
+    "he": "אימון ABC",
+    "en": "ABC training (push / pull / legs)"
+  },
+  "guidance": [
+    "שלושה ימי אימון לפי הסדר A, אחריו B ואחריו C. יעד משוער: 45–55 דקות.",
+    "בסופר־סט עוברים בין שני התרגילים ללא מנוחה מתוכננת, ואז נחים 60–90 שניות.",
+    "בתרגילים כבדים אפשר לנוח 2–3 דקות לפי הצורך.",
+    "בצע חימום לפני האימון ושמור על טכניקה; השאר בדרך כלל 1–2 חזרות ברזרבה.",
+    "בצע A, B ו־C בשלושה ימים רצופים פעם אחת בשבוע, ולאחריהם ארבעה ימי התאוששות.",
+    "אם שלושה ימים רצופים פוגעים בהתאוששות, הוסף יום מנוחה."
+  ],
+  "days": [
+    {
+      "id": "a",
+      "label": "A",
+      "title": "דחיפה",
+      "focus": "חזה, כתפיים, יד אחורית",
+      "guidance": [],
+      "groups": [
+        {
+          "id": "a1",
+          "kind": "single",
+          "rest": null,
+          "exercises": [
+            {
+              "slotId": "machine-chest-press",
+              "exerciseId": "machine-chest-press",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 8,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 8,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 8,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-4",
+                  "target": {
+                    "kind": "reps",
+                    "min": 8,
+                    "max": 12
+                  },
+                  "optional": true,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "a2",
+          "kind": "superset",
+          "rest": {
+            "minSeconds": 60,
+            "maxSeconds": 90
+          },
+          "exercises": [
+            {
+              "slotId": "incline-machine-chest-press",
+              "exerciseId": "incline-machine-chest-press",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            },
+            {
+              "slotId": "dumbbell-lateral-raise",
+              "exerciseId": "dumbbell-lateral-raise",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "a3",
+          "kind": "single",
+          "rest": null,
+          "exercises": [
+            {
+              "slotId": "pec-deck-fly",
+              "exerciseId": "pec-deck-fly",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "a4",
+          "kind": "drop-set",
+          "rest": null,
+          "exercises": [
+            {
+              "slotId": "cable-rope-triceps-pushdown",
+              "exerciseId": "cable-rope-triceps-pushdown",
+              "optional": false,
+              "perSide": "none",
+              "notes": ["בסט האחרון הפחת משקל מיד והמשך בשליטה."],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "label": "B",
+      "title": "משיכה",
+      "focus": "גב, כתף אחורית, יד קדמית ובטן",
+      "guidance": [
+        "בסופר־סט של שתי החתירות השתמש במשקל מתון בחתירה השנייה; נוח 90–120 שניות לפי הצורך."
+      ],
+      "groups": [
+        {
+          "id": "b1",
+          "kind": "single",
+          "rest": null,
+          "exercises": [
+            {
+              "slotId": "pull-up-or-lat-pulldown",
+              "exerciseId": "pull-up-or-lat-pulldown",
+              "optional": false,
+              "perSide": "none",
+              "notes": ["השאר 1–2 חזרות ברזרבה."],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "quality-reps"
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "quality-reps"
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "quality-reps"
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-4",
+                  "target": {
+                    "kind": "quality-reps"
+                  },
+                  "optional": true,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "kind": "superset",
+          "rest": {
+            "minSeconds": 90,
+            "maxSeconds": 120
+          },
+          "exercises": [
+            {
+              "slotId": "seated-cable-row",
+              "exerciseId": "seated-cable-row",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            },
+            {
+              "slotId": "one-arm-dumbbell-rear-delt-row",
+              "exerciseId": "one-arm-dumbbell-rear-delt-row",
+              "optional": false,
+              "perSide": "side",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b3",
+          "kind": "superset",
+          "rest": {
+            "minSeconds": 60,
+            "maxSeconds": 90
+          },
+          "exercises": [
+            {
+              "slotId": "straight-arm-cable-pulldown",
+              "exerciseId": "straight-arm-cable-pulldown",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            },
+            {
+              "slotId": "standing-cable-biceps-curl",
+              "exerciseId": "standing-cable-biceps-curl",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b4",
+          "kind": "superset",
+          "rest": {
+            "minSeconds": 60,
+            "maxSeconds": 90
+          },
+          "exercises": [
+            {
+              "slotId": "dumbbell-hammer-curl",
+              "exerciseId": "dumbbell-hammer-curl",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            },
+            {
+              "slotId": "weighted-crunch",
+              "exerciseId": "weighted-crunch",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "label": "C",
+      "title": "רגליים",
+      "focus": "רגליים מלא ובטן",
+      "guidance": [
+        "אם האחיזה עייפה ביום C הפחת משקל או דלג על הדדליפט.",
+        "אם הבטן עייפה מיום B אפשר לוותר על הפלאנק ביום C.",
+        "סאונה בסוף יום C היא אופציונלית; הקפד על שתייה וצא אם אתה חש סחרחורת."
+      ],
+      "groups": [
+        {
+          "id": "c1",
+          "kind": "single",
+          "rest": null,
+          "exercises": [
+            {
+              "slotId": "dumbbell-forward-lunge",
+              "exerciseId": "dumbbell-forward-lunge",
+              "optional": false,
+              "perSide": "leg",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "kind": "superset",
+          "rest": {
+            "minSeconds": 60,
+            "maxSeconds": 90
+          },
+          "exercises": [
+            {
+              "slotId": "seated-leg-extension",
+              "exerciseId": "seated-leg-extension",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-4",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": true,
+                  "drop": false
+                }
+              ]
+            },
+            {
+              "slotId": "seated-leg-curl",
+              "exerciseId": "seated-leg-curl",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-4",
+                  "target": {
+                    "kind": "reps",
+                    "min": 12,
+                    "max": 15
+                  },
+                  "optional": true,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c3",
+          "kind": "superset",
+          "rest": {
+            "minSeconds": 60,
+            "maxSeconds": 90
+          },
+          "exercises": [
+            {
+              "slotId": "hip-adduction-machine",
+              "exerciseId": "hip-adduction-machine",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            },
+            {
+              "slotId": "hip-abduction-machine",
+              "exerciseId": "hip-abduction-machine",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 15
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c4",
+          "kind": "superset",
+          "rest": {
+            "minSeconds": 60,
+            "maxSeconds": 90
+          },
+          "exercises": [
+            {
+              "slotId": "standing-calf-raise",
+              "exerciseId": "standing-calf-raise",
+              "optional": false,
+              "perSide": "none",
+              "notes": [],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 20
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 20
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 15,
+                    "max": 20
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            },
+            {
+              "slotId": "forearm-plank",
+              "exerciseId": "forearm-plank",
+              "optional": true,
+              "perSide": "none",
+              "notes": ["דלג אם הבטן עייפה מיום B."],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "duration",
+                    "seconds": 45
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "duration",
+                    "seconds": 45
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "duration",
+                    "seconds": 45
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c5",
+          "kind": "single",
+          "rest": null,
+          "exercises": [
+            {
+              "slotId": "dumbbell-romanian-deadlift",
+              "exerciseId": "dumbbell-romanian-deadlift",
+              "optional": true,
+              "perSide": "none",
+              "notes": ["בצע רק אם הטכניקה נשארת טובה; אפשר להקדים לפני המכונות אם עייפים."],
+              "sets": [
+                {
+                  "id": "set-1",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-2",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                },
+                {
+                  "id": "set-3",
+                  "target": {
+                    "kind": "reps",
+                    "min": 10,
+                    "max": 12
+                  },
+                  "optional": false,
+                  "drop": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

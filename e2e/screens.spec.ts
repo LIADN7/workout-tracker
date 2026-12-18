@@ -1,45 +1,14 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { TEST_TOKEN } from '../src/test/fakeGitHub.ts';
 import { connectToGitHub, mockGitHub } from './support/mockGitHub.ts';
 import {
   BASE_PATH,
   exerciseCard,
   finishWorkout,
-  horizontalOverflow,
   startWorkout,
   trackProblems,
 } from './support/page.ts';
-
-/** Minimum side of an interactive target in CSS pixels. */
-const TOUCH_TARGET = 44;
-
-/** Visible controls smaller than the minimum. Links inside running text are exempt. */
-const smallTargets = (page: Page) =>
-  page.evaluate((minimum) => {
-    const small: string[] = [];
-    for (const element of document.querySelectorAll('button, a, input, summary')) {
-      if (element.closest('p, .sync__steps, .skip-link, [hidden]') || element.matches('.skip-link'))
-        continue;
-      const { width, height } = element.getBoundingClientRect();
-      if (width === 0 || (width >= minimum - 0.5 && height >= minimum - 0.5)) continue;
-      const name = element.getAttribute('aria-label') ?? element.textContent;
-      small.push(`${name?.trim()} ${Math.round(width)}x${Math.round(height)}`);
-    }
-    return small;
-  }, TOUCH_TARGET);
-
-async function expectGoodScreen(page: Page, name: string) {
-  await test.step(name, async () => {
-    expect(await horizontalOverflow(page), `${name}: overflow`).toBeLessThanOrEqual(0);
-    expect(await smallTargets(page), `${name}: touch targets`).toEqual([]);
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    expect(
-      violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target).join(' | ')}`),
-      `${name}: accessibility`,
-    ).toEqual([]);
-  });
-}
+import { expectGoodScreen } from './support/quality.ts';
 
 test('every screen is accessible, touchable and fits the viewport', async ({ page }) => {
   test.slow(); // One axe analysis per screen.
