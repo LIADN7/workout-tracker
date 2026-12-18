@@ -121,6 +121,19 @@ program content:
 }
 ```
 
+**Personalized version of a template.** Editing a built-in template saves its edits in the personal
+program whose id is `templateDerivativeId(templateId)`: `p-` and 12 hex digits computed from the
+template id with two 32-bit FNV-1a hashes, so every device derives the same id. The function is
+pinned by a test and must never change. Its first revision has the template as `origin`; there is no
+other marker. Restoring the original is one more revision with the template's content. No schema
+changed for this: a program is the same envelope and the id is an ordinary personal id.
+
+**Group size.** An exercise group holds one to three exercises (`MAX_GROUP_EXERCISES`). The content
+schema (`schemaVersion` 1) always allowed up to six and no stored program has more than two, so
+nothing was migrated and older code reads programs with three-exercise supersets. A group with more
+than three exercises is refused when reading, which keeps the whole revision as an unreadable record
+(kept, counted, never rewritten).
+
 The decoder rejects, among others: another program's content, a version that differs from the
 revision number, a parent that does not fit the number, a day without exercises, and unknown
 properties. A revision that names an exercise this app version does not know **is valid and is kept**;

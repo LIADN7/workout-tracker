@@ -19,11 +19,16 @@ import {
   createFirstRevision,
   createNextRevision,
   missingExercises,
+  templateDerivativeId,
   type ProgramRevision,
 } from '../domain/programRevision.ts';
 import type { WorkoutProgram } from '../domain/program.ts';
 import { DecodeError } from '../domain/decode.ts';
 import { Observable } from './observable.ts';
+
+/** Whether two programs have the same content, whatever their ids and version numbers. */
+const sameContent = (a: WorkoutProgram, b: WorkoutProgram): boolean =>
+  JSON.stringify({ ...a, id: '', version: 0 }) === JSON.stringify({ ...b, id: '', version: 0 });
 
 /** A built-in template and the line shown on its card. */
 export type TemplateEntry = { program: WorkoutProgram; summary: string };
@@ -45,6 +50,11 @@ export type PersonalProgram = {
   conflict: ConflictedWork | null;
   /** Exercises of the head that this version of the app does not know. */
   unknownExercises: string[];
+  /**
+   * The built-in template that this program is the personalized version of (its edits are saved
+   * here), and whether it differs from that template now; `null` for every other program.
+   */
+  template: { id: string; customized: boolean } | null;
 };
 
 export type SelectionIssue = 'missing' | 'archived' | 'needs-newer-app';
@@ -142,10 +152,32 @@ export class ProgramService {
     return this.deps.templates.find((entry) => entry.program.id === programId) ?? null;
   }
 
-  /** The content that a copy, the editor or a workout starts from. */
+  /** The built-in template that this id is the personalized version of, if any. */
+  templateOf(programId: string): TemplateEntry | null {
+    return (
+      this.deps.templates.find((entry) => templateDerivativeId(entry.program.id) === programId) ??
+      null
+    );
+  }
+
+  /**
+   * The personalized version of a template, when this device has one that can be used. A template
+   * that was never edited, or whose version is archived or needs a newer app, has none.
+   */
+  customization(templateId: string): PersonalProgram | null {
+    const personal = this.personal(templateDerivativeId(templateId));
+    return personal && !personal.head.archived && personal.unknownExercises.length === 0
+      ? personal
+      : null;
+  }
+
+  /**
+   * The content that a copy, the editor or a workout starts from. A template that has been edited
+   * stands for its personalized version; the original is kept and can be restored.
+   */
   contentOf(programId: string): WorkoutProgram | null {
     const template = this.template(programId);
-    if (template) return template.program;
+    if (template) return this.customization(programId)?.head.program ?? template.program;
     const personal = this.personal(programId);
     return personal && personal.unknownExercises.length === 0 ? personal.head.program : null;
   }
@@ -154,6 +186,8 @@ export class ProgramService {
 
   /** Makes a program the one that workouts start from, on this device only. */
   async activate(programId: string): Promise<void> {
+    // A template is chosen by its own id: while it has a personalized version, that version is
+    // what becomes active, and the original again if that version is archived or removed.
     const entry = this.template(programId) ?? this.personal(programId);
     if (!entry) throw new ProgramUnavailableError();
     const personal = this.personal(programId);
@@ -171,9 +205,12 @@ export class ProgramService {
     const source = this.contentOf(sourceId);
     if (!source) throw new ProgramUnavailableError();
     const programId = createShortId('p', 6);
+    const template = this.template(sourceId);
     const origin =
       this.personal(sourceId)?.head.origin ??
-      (this.template(sourceId) ? { templateId: source.id, templateVersion: source.version } : null);
+      (template
+        ? { templateId: template.program.id, templateVersion: template.program.version }
+        : null);
     const named = setProgramName({ ...source, id: programId, version: 1 }, name);
     await this.#appendFresh(
       createFirstRevision({
@@ -237,7 +274,7 @@ export class ProgramService {
       ? createNextRevision(head, { program, revisionId, now })
       : createFirstRevision({
           program: { ...program, id: programId },
-          origin: null,
+          origin: this.#originOfNew(programId),
           revisionId,
           now,
         });
@@ -257,12 +294,36 @@ export class ProgramService {
     await this.#appendFresh(
       createFirstRevision({
         program: setProgramName({ ...program, id: programId, version: 1 }, name),
-        origin: this.personal(sourceId)?.head.origin ?? null,
+        origin: this.personal(sourceId)?.head.origin ?? this.#originOfNew(sourceId),
         revisionId: createId(),
         now: this.deps.now(),
       }),
     );
     return programId;
+  }
+
+  /**
+   * Puts the original content of a template back as the next revision of its personalized version.
+   * Nothing is deleted: the earlier revisions stay in the chain, and the program stays active if it
+   * was. A version that already equals the template is left alone.
+   */
+  async restoreTemplate(programId: string): Promise<void> {
+    const template = this.templateOf(programId);
+    if (!template) throw new ProgramUnavailableError();
+    await this.#change(programId, (head) =>
+      sameContent(head.program, template.program)
+        ? null
+        : { program: { ...template.program, id: head.programId, version: head.program.version } },
+    );
+  }
+
+  /**
+   * What the editor starts from for the personalized version of a template that has not been edited
+   * yet: the template's content under the id of that version. `null` for any other program.
+   */
+  templateStart(programId: string): WorkoutProgram | null {
+    const template = this.templateOf(programId);
+    return template ? { ...template.program, id: programId, version: 1 } : null;
   }
 
   async rename(programId: string, name: string): Promise<void> {
@@ -384,12 +445,24 @@ export class ProgramService {
 
   // Internals ------------------------------------------------------------------------------
 
-  #defaultProgram(): ActiveProgram {
+  #defaultEntry(): TemplateEntry {
     const entry = this.deps.templates.find(
       ({ program }) => program.id === this.deps.defaultProgramId,
     );
     if (!entry) throw new Error('The default program is missing.');
-    return { program: entry.program, revisionId: null, source: 'template' };
+    return entry;
+  }
+
+  #defaultProgram(): ActiveProgram {
+    return { program: this.#defaultEntry().program, revisionId: null, source: 'template' };
+  }
+
+  /** Where the first revision of a program comes from: the template it personalizes, if any. */
+  #originOfNew(programId: string): { templateId: string; templateVersion: number } | null {
+    const template = this.templateOf(programId);
+    return template
+      ? { templateId: template.program.id, templateVersion: template.program.version }
+      : null;
   }
 
   async #selectedId(): Promise<string | null> {
@@ -418,12 +491,16 @@ export class ProgramService {
         incomplete += 1;
         continue;
       }
+      const base = this.templateOf(programId);
       personal.push({
         programId,
         head: lineage.head,
         lineage,
         conflict: conflictedWork(lineage),
         unknownExercises: missingExercises(lineage.head.program, this.deps.catalog),
+        template: base
+          ? { id: base.program.id, customized: !sameContent(lineage.head.program, base.program) }
+          : null,
       });
     }
     personal.sort(
@@ -432,14 +509,23 @@ export class ProgramService {
         a.programId.localeCompare(b.programId),
     );
 
-    const fallback = this.#defaultProgram();
+    // A template stands for its personalized version while this device has a usable one.
+    const resolveTemplate = (entry: TemplateEntry): ActiveProgram => {
+      const mine = personal.find(
+        (item) => item.programId === templateDerivativeId(entry.program.id),
+      );
+      return mine && !mine.head.archived && mine.unknownExercises.length === 0
+        ? { program: mine.head.program, revisionId: mine.head.revisionId, source: 'personal' }
+        : { program: entry.program, revisionId: null, source: 'template' };
+    };
+    const fallback = resolveTemplate(this.#defaultEntry());
     const template = selected === null ? undefined : this.template(selected);
     const chosen =
       selected === null ? undefined : personal.find((item) => item.programId === selected);
     let active = fallback;
     let selectionIssue: SelectionIssue | null = null;
     if (template) {
-      active = { program: template.program, revisionId: null, source: 'template' };
+      active = resolveTemplate(template);
     } else if (selected !== null && !chosen) {
       selectionIssue = 'missing';
     } else if (chosen?.head.archived) {

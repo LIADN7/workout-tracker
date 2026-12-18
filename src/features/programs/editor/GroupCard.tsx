@@ -3,7 +3,10 @@ import { Icon } from '../../../components/Icon.tsx';
 import type { Exercise, ExerciseCatalog } from '../../../domain/exercise.ts';
 import type { ExerciseGroup, PlannedExercise } from '../../../domain/program.ts';
 import {
+  canTakeExercise,
+  extractExercise,
   groupWithNext,
+  MAX_GROUPS,
   moveExerciseInGroup,
   moveGroup,
   removeExercise,
@@ -21,13 +24,18 @@ type GroupCardProps = {
   group: ExerciseGroup;
   index: number;
   count: number;
-  /** The group after this one can be joined with it into a superset. */
+  /** The group after this one can be joined with it into a superset (together at most three). */
   canJoinNext: boolean;
+  nextIsSuperset: boolean;
+  /** Whether the exercise can be moved into another group. */
+  canMove: (slotId: string) => boolean;
   catalog: ExerciseCatalog;
   edit: Edit;
   requestFocus: RequestFocus;
   announce: (message: string) => void;
   onReplace: (slotId: string) => void;
+  onAddToGroup: (groupId: string) => void;
+  onMoveToGroup: (slotId: string) => void;
   /** Drag state of the list of groups, and the handle props of this card. */
   drag: DragState;
   draggedIndex: number;
@@ -43,7 +51,8 @@ const nameOf = (catalog: ExerciseCatalog, planned: PlannedExercise): string =>
  */
 export function GroupCard(props: GroupCardProps) {
   const { dayId, group, index, count, canJoinNext, catalog, edit, requestFocus, announce } = props;
-  const { drag, draggedIndex, handleProps, onReplace } = props;
+  const { drag, draggedIndex, handleProps, onReplace, onAddToGroup, onMoveToGroup } = props;
+  const { nextIsSuperset, canMove } = props;
   const label = group.exercises.map((planned) => nameOf(catalog, planned)).join(' + ');
   const dragging = drag?.id === group.id;
   const marker = drag ? dropMarker(index, draggedIndex, drag.target) : null;
@@ -130,39 +139,49 @@ export function GroupCard(props: GroupCardProps) {
               marker={nestedDrag ? dropMarker(position, nestedIndex, nestedDrag.target) : null}
               handleProps={nestedHandleProps(planned.slotId)}
               onReplace={() => onReplace(planned.slotId)}
+              canExtract={count < MAX_GROUPS}
+              onMove={canMove(planned.slotId) ? () => onMoveToGroup(planned.slotId) : null}
             />
           );
         })}
       </ol>
 
-      {group.kind === 'superset' && (
+      {(group.kind === 'superset' || canTakeExercise(group) || canJoinNext) && (
         <div className="eg__actions">
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => {
-              edit((program) => ungroup(program, dayId, group.id));
-              announce('הסופר־סט פורק לתרגילים נפרדים');
-            }}
-          >
-            <Icon name="unlink" />
-            פרק סופר־סט
-          </button>
-        </div>
-      )}
-      {group.kind === 'single' && canJoinNext && (
-        <div className="eg__actions">
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => {
-              edit((program) => groupWithNext(program, dayId, group.id));
-              announce('נוצר סופר־סט');
-            }}
-          >
-            <Icon name="link" />
-            קבץ עם התרגיל הבא לסופר־סט
-          </button>
+          {group.kind === 'superset' && (
+            <button
+              type="button"
+              className="text-button"
+              // A day holds at most MAX_GROUPS groups; the pieces must fit.
+              disabled={count - 1 + group.exercises.length > MAX_GROUPS}
+              onClick={() => {
+                edit((program) => ungroup(program, dayId, group.id));
+                announce('הסופר־סט פורק לתרגילים נפרדים');
+              }}
+            >
+              <Icon name="unlink" />
+              פרק סופר־סט
+            </button>
+          )}
+          {canTakeExercise(group) && (
+            <button type="button" className="text-button" onClick={() => onAddToGroup(group.id)}>
+              <Icon name="plus" />
+              {group.kind === 'superset' ? 'צרף תרגיל לסופר־סט' : 'צרף תרגיל וצור סופר־סט'}
+            </button>
+          )}
+          {canJoinNext && (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                edit((program) => groupWithNext(program, dayId, group.id));
+                announce('התרגילים קובצו לסופר־סט');
+              }}
+            >
+              <Icon name="link" />
+              {nextIsSuperset ? 'קבץ עם הסופר־סט הבא' : 'קבץ עם התרגיל הבא לסופר־סט'}
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -184,11 +203,15 @@ type RowProps = {
   marker: 'before' | 'after' | null;
   handleProps: HandleProps;
   onReplace: () => void;
+  /** Opens the choice of a group to move this exercise to; null when there is none. */
+  onMove: (() => void) | null;
+  /** The day has room for the exercise as a group of its own. */
+  canExtract: boolean;
 };
 
 function ExerciseRow(props: RowProps) {
   const { dayId, group, planned, position, catalog, edit, requestFocus, announce } = props;
-  const { reorderable, drag, marker, handleProps, onReplace } = props;
+  const { reorderable, drag, marker, handleProps, onReplace, onMove, canExtract } = props;
   const [open, setOpen] = useState(false);
   const definition: Exercise | undefined = catalog.get(planned.exerciseId);
   const name = nameOf(catalog, planned);
@@ -282,6 +305,32 @@ function ExerciseRow(props: RowProps) {
               <Icon name="down" />
             </button>
           </>
+        )}
+        {group.kind === 'superset' && (
+          <button
+            type="button"
+            className="text-button"
+            aria-label={`הוצא מהסופר־סט: ${name}`}
+            disabled={!canExtract}
+            onClick={() => {
+              edit((program) => extractExercise(program, dayId, planned.slotId));
+              announce(`${name} הוצא מהסופר־סט ונשאר באימון`);
+            }}
+          >
+            <Icon name="unlink" />
+            הוצא
+          </button>
+        )}
+        {onMove && (
+          <button
+            type="button"
+            className="text-button"
+            aria-label={`העבר לסופר־סט אחר: ${name}`}
+            onClick={onMove}
+          >
+            <Icon name="link" />
+            העבר
+          </button>
         )}
         <button
           type="button"

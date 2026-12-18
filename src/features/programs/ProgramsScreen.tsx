@@ -3,6 +3,7 @@ import type { PersonalProgram, TemplateEntry } from '../../application/programSe
 import { AppShell } from '../../components/AppShell.tsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { Icon } from '../../components/Icon.tsx';
+import { templateDerivativeId } from '../../domain/programRevision.ts';
 import { navigate, routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import { useObservable, useServices } from '../shared/services.ts';
@@ -27,7 +28,8 @@ export function ProgramsScreen() {
       current = false;
     };
   }, [programs]);
-  const live = state.personal.filter(({ head }) => !head.archived);
+  // The personalized version of a template is shown on the template's card, not as another program.
+  const live = state.personal.filter((item) => !item.head.archived && !isShownWithTemplate(item));
   const archived = state.personal.filter(({ head }) => head.archived);
   const activeId = state.active.program.id;
 
@@ -48,7 +50,7 @@ export function ProgramsScreen() {
                 href={routeHref({ screen: 'program', programId: activeId })}
                 title={state.active.program.name.he}
                 detail={describeProgram(state.active.program)}
-                tags={[state.active.source === 'template' ? 'תבנית' : 'אישית']}
+                tags={activeTags(state.active.source, state.personal, activeId)}
               />
             </li>
           </ul>
@@ -116,14 +118,19 @@ export function ProgramsScreen() {
             תבניות מובנות
           </h2>
           <p className="program-library__hint">
-            תבניות נעולות לעריכה. אפשר להפעיל אותן כמו שהן, או לשכפל לתוכנית אישית ולשנות.
+            אפשר להפעיל תבנית, לערוך אותה או לשכפל אותה לתוכנית אישית. עריכה לא משנה את התבנית
+            המקורית: השינויים נשמרים בגרסה האישית שלך, ואפשר לשחזר את המקור.
           </p>
           <ul className="program-list">
             {programs.templates.map((template) => (
               <li key={template.program.id}>
                 <TemplateCard
                   template={template}
-                  active={template.program.id === activeId}
+                  custom={programs.customization(template.program.id)}
+                  active={
+                    template.program.id === activeId ||
+                    templateDerivativeId(template.program.id) === activeId
+                  }
                   onDuplicate={() =>
                     setDialog({
                       kind: 'duplicate',
@@ -240,10 +247,26 @@ function ProgramCard(props: {
   );
 }
 
-function PersonalCard({ item, active }: { item: PersonalProgram; active: boolean }) {
+/** A personalized version of a usable template is listed with its template. */
+const isShownWithTemplate = (item: PersonalProgram): boolean =>
+  item.template !== null && !item.head.archived && item.unknownExercises.length === 0;
+
+function activeTags(
+  source: 'template' | 'personal',
+  personal: readonly PersonalProgram[],
+  activeId: string,
+): string[] {
+  const mine = personal.find((item) => item.programId === activeId)?.template;
+  if (mine) return [mine.customized ? 'תבנית ערוכה' : 'תבנית'];
+  return [source === 'template' ? 'תבנית' : 'אישית'];
+}
+
+/** What is worth saying about a personal program next to its name: sync trouble, state. */
+function usePersonalTags(item: PersonalProgram | null, active: boolean): string[] {
   const { sync } = useServices();
   const syncState = useObservable(sync.state);
-  const tags = [
+  if (item === null) return active ? ['פעילה'] : [];
+  return [
     ...(syncState.loaded && (item.conflict || item.lineage.tailIssue)
       ? [programSync(item, syncState).label]
       : []),
@@ -251,6 +274,10 @@ function PersonalCard({ item, active }: { item: PersonalProgram; active: boolean
     ...(item.head.archived ? ['בארכיון'] : []),
     ...(item.unknownExercises.length > 0 ? ['דורשת גרסה חדשה'] : []),
   ];
+}
+
+function PersonalCard({ item, active }: { item: PersonalProgram; active: boolean }) {
+  const tags = usePersonalTags(item, active);
   return (
     <ProgramCard
       href={routeHref({ screen: 'program', programId: item.programId })}
@@ -263,28 +290,34 @@ function PersonalCard({ item, active }: { item: PersonalProgram; active: boolean
 
 function TemplateCard(props: {
   template: TemplateEntry;
+  /** The personalized version of the template on this device, if there is one. */
+  custom: PersonalProgram | null;
   active: boolean;
   onDuplicate: () => void;
 }) {
-  const { template, active, onDuplicate } = props;
+  const { template, custom, active, onDuplicate } = props;
   const { programs } = useServices();
   const [failed, setFailed] = useState(false);
-  const { program } = template;
+  const shown = custom?.head.program ?? template.program;
+  const syncTags = usePersonalTags(custom, false);
   return (
     <div className="program-template card">
       <a
         className="program-template__link"
-        href={routeHref({ screen: 'program', programId: program.id })}
+        href={routeHref({ screen: 'program', programId: template.program.id })}
       >
-        <strong>{program.name.he}</strong>
-        <small>{describeProgram(program)}</small>
+        <strong>{shown.name.he}</strong>
+        <small>{describeProgram(shown)}</small>
         <span>{template.summary}</span>
       </a>
       <p className="program-card__tags">
-        <span className="pill pill--locked">
-          <Icon name="lock" />
-          תבנית נעולה
-        </span>
+        <span className="pill">תבנית מובנית</span>
+        {custom?.template?.customized && <span className="pill">ערוכה</span>}
+        {syncTags.map((tag) => (
+          <span key={tag} className="pill">
+            {tag}
+          </span>
+        ))}
         {active && <span className="pill">פעילה</span>}
       </p>
       <div className="program-template__actions">
@@ -294,11 +327,18 @@ function TemplateCard(props: {
           disabled={active}
           onClick={() => {
             setFailed(false);
-            programs.activate(program.id).catch(() => setFailed(true));
+            programs.activate(template.program.id).catch(() => setFailed(true));
           }}
         >
           {active ? 'פעילה' : 'הפעל'}
         </button>
+        <a
+          className="button"
+          href={routeHref({ screen: 'program-edit', programId: template.program.id })}
+        >
+          <Icon name="edit" />
+          ערוך תוכנית
+        </a>
         <button type="button" className="button" onClick={onDuplicate}>
           <Icon name="copy" />
           שכפל לתוכנית אישית

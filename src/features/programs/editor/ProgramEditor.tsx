@@ -17,6 +17,8 @@ import type { WorkoutProgram } from '../../../domain/program.ts';
 import {
   addDay,
   addExercise,
+  addExerciseToGroup,
+  moveExerciseToGroup,
   MAX_DAYS,
   programProblems,
   removeDay,
@@ -32,6 +34,7 @@ import { useServices } from '../../shared/services.ts';
 import { DayPanel } from './DayPanel.tsx';
 import type { Edit, RequestFocus } from './editTypes.ts';
 import { LiveTextField } from './LiveTextField.tsx';
+import { MoveToGroupDialog } from './MoveToGroupDialog.tsx';
 
 export type EditorStart = {
   /** What the editor shows first: the saved program, or a draft that was resumed. */
@@ -40,10 +43,20 @@ export type EditorStart = {
   saved: WorkoutProgram;
   /** The revision the edit starts from; `null` for a program without revisions. */
   baseRevisionId: string | null;
+  /**
+   * The first edit of a built-in template: there is no revision yet, but the content is the
+   * template's, so an edit that changes nothing is not an unsaved change.
+   */
+  fromTemplate: boolean;
   notice: ReactNode;
 };
 
-type Picker = { kind: 'add' } | { kind: 'replace'; slotId: string } | null;
+type Picker =
+  | { kind: 'add' }
+  | { kind: 'add-to-group'; groupId: string }
+  | { kind: 'replace'; slotId: string }
+  | { kind: 'move'; slotId: string }
+  | null;
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
 const HISTORY = 30;
@@ -77,8 +90,9 @@ export function ProgramEditor({ programId, start }: { programId: string; start: 
   const pendingFocus = useRef<{ key: string; fallback: string | undefined } | null>(null);
 
   const dirty = useMemo(
-    () => contentKey(program) !== baseline.key || baseline.revisionId === null,
-    [program, baseline],
+    () =>
+      contentKey(program) !== baseline.key || (baseline.revisionId === null && !start.fromTemplate),
+    [program, baseline, start.fromTemplate],
   );
   const problems = useMemo(() => programProblems(program, catalog), [program, catalog]);
   const day = program.days.find((item) => item.id === selectedDay) ?? program.days[0];
@@ -218,7 +232,7 @@ export function ProgramEditor({ programId, start }: { programId: string; start: 
   return (
     <AppShell
       title={
-        start.baseRevisionId === null && baseline.revisionId === null
+        start.baseRevisionId === null && baseline.revisionId === null && !start.fromTemplate
           ? 'תוכנית חדשה'
           : 'עריכת תוכנית'
       }
@@ -317,6 +331,8 @@ export function ProgramEditor({ programId, start }: { programId: string; start: 
               announce={setAnnouncement}
               onAdd={() => setPicker({ kind: 'add' })}
               onReplace={(slotId) => setPicker({ kind: 'replace', slotId })}
+              onAddToGroup={(groupId) => setPicker({ kind: 'add-to-group', groupId })}
+              onMoveToGroup={(slotId) => setPicker({ kind: 'move', slotId })}
               canRemoveDay={program.days.length > 1}
               onRemoveDay={() =>
                 day.groups.length === 0 ? removeSelectedDay(day.id) : setRemovingDay(true)
@@ -346,6 +362,34 @@ export function ProgramEditor({ programId, start }: { programId: string; start: 
             }}
           />
         </FullScreenDialog>
+      )}
+      {picker?.kind === 'add-to-group' && day && (
+        <FullScreenDialog title="הוספת תרגיל לסופר־סט" onClose={() => setPicker(null)}>
+          <ExerciseBrowser
+            catalog={catalog}
+            action={{
+              kind: 'pick',
+              onPick: (exercise) => {
+                edit((current) => addExerciseToGroup(current, day.id, picker.groupId, exercise));
+                setAnnouncement(`${exercise.name.he} נוסף לסופר־סט`);
+                setPicker(null);
+              },
+            }}
+          />
+        </FullScreenDialog>
+      )}
+      {picker?.kind === 'move' && day && (
+        <MoveToGroupDialog
+          day={day}
+          slotId={picker.slotId}
+          catalog={catalog}
+          onClose={() => setPicker(null)}
+          onPick={(groupId) => {
+            edit((current) => moveExerciseToGroup(current, day.id, picker.slotId, groupId));
+            setAnnouncement('התרגיל הועבר לסופר־סט');
+            setPicker(null);
+          }}
+        />
       )}
       {picker?.kind === 'replace' && day && pickedExercise && (
         <FullScreenDialog title="החלפת תרגיל" onClose={() => setPicker(null)}>

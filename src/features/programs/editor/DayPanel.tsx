@@ -2,7 +2,12 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import type { ExerciseCatalog } from '../../../domain/exercise.ts';
 import type { WorkoutDay } from '../../../domain/program.ts';
-import { moveGroup, setDayDetails } from '../../../domain/programEditing.ts';
+import {
+  canJoinWithNext,
+  canMoveToGroup,
+  moveGroup,
+  setDayDetails,
+} from '../../../domain/programEditing.ts';
 import type { Edit, RequestFocus } from './editTypes.ts';
 import { GroupCard } from './GroupCard.tsx';
 import { LiveTextField } from './LiveTextField.tsx';
@@ -16,6 +21,10 @@ type DayPanelProps = {
   announce: (message: string) => void;
   onAdd: () => void;
   onReplace: (slotId: string) => void;
+  /** Opens the list of exercises to add to the group. */
+  onAddToGroup: (groupId: string) => void;
+  /** Opens the list of groups to move the exercise to. */
+  onMoveToGroup: (slotId: string) => void;
   canRemoveDay: boolean;
   onRemoveDay: () => void;
   confirmingRemoval: boolean;
@@ -26,6 +35,7 @@ type DayPanelProps = {
 /** One day of the program: its name and its groups, which can be reordered. */
 export function DayPanel(props: DayPanelProps) {
   const { day, catalog, edit, requestFocus, announce, onAdd, onReplace } = props;
+  const { onAddToGroup, onMoveToGroup } = props;
   const { listRef, drag, handleProps } = useReorder({
     ids: day.groups.map((group) => group.id),
     onMove: (groupId, to) => edit((program) => moveGroup(program, day.id, groupId, to)),
@@ -58,12 +68,18 @@ export function DayPanel(props: DayPanelProps) {
               group={group}
               index={index}
               count={day.groups.length}
-              canJoinNext={day.groups[index + 1]?.kind === 'single'}
+              canJoinNext={canJoinWithNext(day, group.id)}
+              nextIsSuperset={day.groups[index + 1]?.kind === 'superset'}
+              canMove={(slotId) =>
+                day.groups.some((target) => canMoveToGroup(day, slotId, target.id))
+              }
               catalog={catalog}
               edit={edit}
               requestFocus={requestFocus}
               announce={announce}
               onReplace={onReplace}
+              onAddToGroup={onAddToGroup}
+              onMoveToGroup={onMoveToGroup}
               drag={drag}
               draggedIndex={draggedIndex}
               handleProps={handleProps(group.id)}

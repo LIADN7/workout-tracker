@@ -5,10 +5,15 @@ import {
   addDay,
   addExercise,
   DROP_SET_NOTE,
+  addExerciseToGroup,
+  canJoinWithNext,
+  canMoveToGroup,
+  extractExercise,
   groupWithNext,
   MAX_DAYS,
   MAX_GROUPS,
   moveExerciseInGroup,
+  moveExerciseToGroup,
   moveGroup,
   NEW_DAY_TITLE,
   programProblems,
@@ -330,19 +335,13 @@ describe('program editing', () => {
       expect(order(joined).at(-1)).toBe('dumbbell-fly+cable-crossover');
     });
 
-    it('does not nest an existing superset into another group', () => {
-      const value = program();
-      expect(groupWithNext(value, 'a', 'a2')).toBe(value); // the next group is a superset
-    });
-
-    it('refuses to join with a superset or a drop set, and at the end of the day', () => {
+    it('refuses to join with a drop set, and at the end of the day', () => {
       const withDrop = setDropSet(program(), 'a', 'dumbbell-lateral-raise', true, catalog);
       expect(groupOf(withDrop, 'a', 'a4').kind).toBe('drop-set');
-      expect(groupWithNext(withDrop, 'a', 'a4')).toBe(withDrop);
-      expect(groupWithNext(withDrop, 'a', 'a2')).toBe(withDrop); // next is a superset
+      expect(groupWithNext(withDrop, 'a', 'a4')).toBe(withDrop); // the drop set itself
       expect(groupWithNext(withDrop, 'a', 'a5')).toBe(withDrop); // nothing after it
-      const beforeDrop = groupWithNext(withDrop, 'a', 'a3');
-      expect(beforeDrop).toBe(withDrop); // a3 is a superset itself
+      expect(groupWithNext(withDrop, 'a', 'a3')).toBe(withDrop); // the next group is a drop set
+      expect(canJoinWithNext(dayA(withDrop), 'a3')).toBe(false);
     });
 
     it('splits a superset into single exercises in the same place and order', () => {
@@ -373,6 +372,237 @@ describe('program editing', () => {
       );
       const reordered = moveExerciseInGroup(value, 'a', 'a3', 'extra', 0);
       expect(groupOf(reordered, 'a', 'a3').exercises).toHaveLength(3);
+    });
+  });
+
+  describe('supersets of two or three exercises', () => {
+    /** Every exercise of the day, by slot id, to check that nothing is changed or lost. */
+    const exercisesOf = (value: WorkoutProgram, dayId = 'a') =>
+      Object.fromEntries(
+        value.days
+          .find((day) => day.id === dayId)!
+          .groups.flatMap((group) => group.exercises)
+          .map((item) => [item.slotId, item]),
+      );
+    const slotOf = (value: WorkoutProgram, exerciseId: string) =>
+      Object.values(exercisesOf(value)).find((item) => item.exerciseId === exerciseId)!.slotId;
+
+    it('joins a single exercise with the superset after it, and a superset with the single after it', () => {
+      const value = program();
+      const before = exercisesOf(value);
+      const first = groupWithNext(value, 'a', 'a2'); // single + superset of two
+      expect(order(first)[1]).toBe(
+        'pull-up-or-lat-pulldown+dumbbell-shoulder-press+seated-cable-row',
+      );
+      expect(groupOf(first, 'a', 'a2')).toMatchObject({
+        kind: 'superset',
+        rest: { minSeconds: 60, maxSeconds: 90 },
+      });
+      const second = groupWithNext(value, 'a', 'a3'); // superset of two + single
+      expect(order(second)[2]).toBe(
+        'dumbbell-shoulder-press+seated-cable-row+dumbbell-lateral-raise',
+      );
+      // Identity, order and configuration are kept.
+      expect(exercisesOf(first)).toEqual(before);
+      expect(exercisesOf(second)).toEqual(before);
+      expect(() => createProgram(first, catalog)).not.toThrow();
+    });
+
+    it('never joins into a group of more than three exercises', () => {
+      const value = program();
+      expect(canJoinWithNext(dayA(value), 'a3')).toBe(true); // 2 + 1
+      expect(canJoinWithNext(dayA(value), 'a4')).toBe(true); // 1 + 2
+      const four = groupWithNext(value, 'a', 'a1'); // a1+a2 is a superset now: 2, next a3: 2
+      expect(canJoinWithNext(dayA(four), 'a1')).toBe(false);
+      expect(groupWithNext(four, 'a', 'a1')).toBe(four);
+    });
+
+    it('adds a catalog exercise to a single exercise or to a superset, up to three', () => {
+      const ids = sequence();
+      const value = program();
+      const before = exercisesOf(value);
+      const two = addExerciseToGroup(value, 'a', 'a1', exercise('dumbbell-fly'), ids);
+      expect(groupOf(two, 'a', 'a1')).toMatchObject({
+        kind: 'superset',
+        rest: { minSeconds: 60, maxSeconds: 90 },
+      });
+      expect(order(two)[0]).toBe('machine-chest-press+dumbbell-fly');
+      const three = addExerciseToGroup(two, 'a', 'a1', exercise('cable-crossover'), ids);
+      expect(order(three)[0]).toBe('machine-chest-press+dumbbell-fly+cable-crossover');
+      expect(addExerciseToGroup(three, 'a', 'a1', exercise('push-up'), ids)).toBe(three);
+      const existing = exercisesOf(three);
+      for (const [slotId, item] of Object.entries(before)) expect(existing[slotId]).toEqual(item);
+      expect(() => createProgram(three, catalog)).not.toThrow();
+      // The same exercise may be added twice, in different slots; nothing is merged.
+      const again = addExerciseToGroup(value, 'a', 'a3', exercise('dumbbell-shoulder-press'), ids);
+      expect(groupOf(again, 'a', 'a3').exercises).toHaveLength(3);
+    });
+
+    it('does not add to a drop set, to an unknown group or to a full superset', () => {
+      const ids = sequence();
+      const drop = setDropSet(program(), 'a', 'dumbbell-lateral-raise', true, catalog);
+      expect(addExerciseToGroup(drop, 'a', 'a4', exercise('push-up'), ids)).toBe(drop);
+      expect(addExerciseToGroup(drop, 'a', 'missing', exercise('push-up'), ids)).toBe(drop);
+    });
+
+    it('moves an existing exercise into another group without changing it', () => {
+      const value = program();
+      const before = exercisesOf(value);
+      const lateral = slotOf(value, 'dumbbell-lateral-raise');
+      const moved = moveExerciseToGroup(value, 'a', lateral, 'a3');
+      expect(order(moved)).toEqual([
+        'machine-chest-press',
+        'pull-up-or-lat-pulldown',
+        'dumbbell-shoulder-press+seated-cable-row+dumbbell-lateral-raise',
+        'cable-rope-triceps-pushdown+dumbbell-hammer-curl',
+      ]);
+      expect(exercisesOf(moved)).toEqual(before);
+      expect(groupOf(moved, 'a', 'a3').rest).toEqual({ minSeconds: 60, maxSeconds: 90 });
+    });
+
+    it('turns the group an exercise leaves into a single exercise block', () => {
+      const value = program();
+      const cableRow = slotOf(value, 'seated-cable-row');
+      const moved = moveExerciseToGroup(value, 'a', cableRow, 'a5');
+      expect(groupOf(moved, 'a', 'a3')).toMatchObject({ kind: 'single', rest: null });
+      expect(groupOf(moved, 'a', 'a3').exercises.map((item) => item.exerciseId)).toEqual([
+        'dumbbell-shoulder-press',
+      ]);
+      expect(groupOf(moved, 'a', 'a5').exercises).toHaveLength(3);
+      expect(exercisesOf(moved)).toEqual(exercisesOf(value));
+    });
+
+    it('moves a single exercise into a group, which removes its own block', () => {
+      const value = program();
+      const chest = slotOf(value, 'machine-chest-press');
+      const moved = moveExerciseToGroup(value, 'a', chest, 'a2');
+      expect(dayA(moved).groups.map((group) => group.id)).toEqual(['a2', 'a3', 'a4', 'a5']);
+      expect(groupOf(moved, 'a', 'a2')).toMatchObject({ kind: 'superset' });
+      expect(order(moved)[0]).toBe('pull-up-or-lat-pulldown+machine-chest-press');
+    });
+
+    it('refuses to move into a full group, a drop set, its own group or from a drop set', () => {
+      const value = program();
+      const full = moveExerciseToGroup(value, 'a', slotOf(value, 'dumbbell-lateral-raise'), 'a3');
+      const chest = slotOf(full, 'machine-chest-press');
+      expect(canMoveToGroup(dayA(full), chest, 'a3')).toBe(false);
+      expect(moveExerciseToGroup(full, 'a', chest, 'a3')).toBe(full);
+      expect(moveExerciseToGroup(full, 'a', chest, 'a1')).toBe(full); // its own group
+      expect(moveExerciseToGroup(full, 'a', chest, 'missing')).toBe(full);
+      expect(moveExerciseToGroup(full, 'a', 'missing', 'a2')).toBe(full);
+
+      const drop = setDropSet(program(), 'a', 'dumbbell-lateral-raise', true, catalog);
+      expect(moveExerciseToGroup(drop, 'a', slotOf(drop, 'machine-chest-press'), 'a4')).toBe(drop);
+      expect(moveExerciseToGroup(drop, 'a', slotOf(drop, 'dumbbell-lateral-raise'), 'a2')).toBe(
+        drop,
+      );
+    });
+
+    it('takes an exercise out of a superset and keeps it in the workout', () => {
+      const ids = sequence();
+      const value = program();
+      const cableRow = slotOf(value, 'seated-cable-row');
+      const extracted = extractExercise(value, 'a', cableRow, ids);
+      expect(order(extracted)).toEqual([
+        'machine-chest-press',
+        'pull-up-or-lat-pulldown',
+        'dumbbell-shoulder-press', // what is left is a single exercise now
+        'seated-cable-row', // right after the group it left
+        'dumbbell-lateral-raise',
+        'cable-rope-triceps-pushdown+dumbbell-hammer-curl',
+      ]);
+      expect(groupOf(extracted, 'a', 'a3')).toMatchObject({ kind: 'single', rest: null });
+      expect(exercisesOf(extracted)).toEqual(exercisesOf(value));
+      expect(() => createProgram(extracted, catalog)).not.toThrow();
+    });
+
+    it('takes one exercise out of a superset of three and keeps the other two together', () => {
+      const ids = sequence();
+      const value = addExerciseToGroup(program(), 'a', 'a3', exercise('push-up'), ids);
+      const extracted = extractExercise(value, 'a', slotOf(value, 'seated-cable-row'), ids);
+      expect(order(extracted)[2]).toBe('dumbbell-shoulder-press+push-up');
+      expect(groupOf(extracted, 'a', 'a3')).toMatchObject({
+        kind: 'superset',
+        rest: { minSeconds: 60, maxSeconds: 90 },
+      });
+      expect(order(extracted)[3]).toBe('seated-cable-row');
+      expect(exercisesOf(extracted)).toEqual(exercisesOf(value));
+    });
+
+    it('does not extract from a single exercise, from an unknown slot or past the group limit', () => {
+      const value = program();
+      expect(extractExercise(value, 'a', slotOf(value, 'machine-chest-press'))).toBe(value);
+      expect(extractExercise(value, 'a', 'missing')).toBe(value);
+    });
+
+    it('becomes a single block when the second-to-last exercise leaves a group of three', () => {
+      const ids = sequence();
+      const three = addExerciseToGroup(program(), 'a', 'a3', exercise('push-up'), ids);
+      const two = removeExercise(three, 'a', slotOf(three, 'push-up'));
+      expect(groupOf(two, 'a', 'a3').kind).toBe('superset');
+      const one = removeExercise(two, 'a', slotOf(two, 'seated-cable-row'));
+      expect(groupOf(one, 'a', 'a3')).toMatchObject({ kind: 'single', rest: null });
+    });
+
+    it('splits a superset of three into three single exercises in the same order', () => {
+      const ids = sequence();
+      const three = addExerciseToGroup(program(), 'a', 'a3', exercise('push-up'), ids);
+      const split = ungroup(three, 'a', 'a3', ids);
+      expect(order(split).slice(2, 5)).toEqual([
+        'dumbbell-shoulder-press',
+        'seated-cable-row',
+        'push-up',
+      ]);
+      expect(
+        dayA(split).groups.every((group) => group.kind !== 'superset' || group.id === 'a5'),
+      ).toBe(true);
+      expect(exercisesOf(split)).toEqual(exercisesOf(three));
+    });
+
+    it('reorders and replaces exercises inside a superset of three', () => {
+      const ids = sequence();
+      const three = addExerciseToGroup(program(), 'a', 'a3', exercise('push-up'), ids);
+      const moved = moveExerciseInGroup(three, 'a', 'a3', slotOf(three, 'push-up'), 0);
+      expect(order(moved)[2]).toBe('push-up+dumbbell-shoulder-press+seated-cable-row');
+      const replaced = replaceExercise(
+        moved,
+        'a',
+        slotOf(moved, 'dumbbell-shoulder-press'),
+        exercise('machine-shoulder-press'),
+        ids,
+      );
+      expect(order(replaced)[2]).toBe('push-up+machine-shoulder-press+seated-cable-row');
+      expect(groupOf(replaced, 'a', 'a3').kind).toBe('superset');
+    });
+
+    it('keeps different set counts and repetition targets within a superset', () => {
+      const ids = sequence();
+      let value = addExerciseToGroup(program(), 'a', 'a3', exercise('push-up'), ids);
+      value = setSetCounts(value, 'a', slotOf(value, 'push-up'), { required: 5, optional: 1 });
+      value = setTarget(
+        value,
+        'a',
+        slotOf(value, 'push-up'),
+        { kind: 'reps', min: 15, max: 20 },
+        catalog,
+      );
+      const sets = groupOf(value, 'a', 'a3').exercises.map((item) => item.sets.length);
+      expect(new Set(sets).size).toBeGreaterThan(1);
+      expect(() => createProgram(value, catalog)).not.toThrow();
+    });
+
+    it('is a valid program only with at most three exercises in a group', () => {
+      const value = program();
+      const extra = structuredClone(groupOf(value, 'a', 'a4').exercises[0]!);
+      const three = structuredClone(value);
+      groupOf(three, 'a', 'a3').exercises.push({ ...extra, slotId: 'extra-1' });
+      expect(() => createProgram(three, catalog)).not.toThrow();
+      const four = structuredClone(three);
+      groupOf(four, 'a', 'a3').exercises.push({ ...extra, slotId: 'extra-2' });
+      expect(() => createProgram(four, catalog)).toThrow('too many items');
+      expect(programProblems(four, catalog)).toEqual([
+        { kind: 'invalid', reason: expect.any(String) },
+      ]);
     });
   });
 

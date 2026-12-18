@@ -403,7 +403,7 @@ export const exerciseSource = [
       'הורד בשליטה באותו מסלול. התחל במשקל קל ושמור על טכניקה.',
     ],
     load: load('external'),
-    muscles: muscles(['glutes', 'hamstrings', 'lower-back'], ['traps', 'forearms']),
+    muscles: muscles(['glutes', 'hamstrings', 'lower-back'], ['quads', 'traps', 'forearms']),
     equipment: equipment('barbell'),
     measure: 'reps',
     media: {

@@ -17,17 +17,34 @@ import { NameDialog } from './NameDialog.tsx';
 import { ProgramOverview } from './ProgramOverview.tsx';
 import { describeProgram } from './programText.ts';
 
-type Dialog = 'duplicate' | 'rename' | 'archive' | 'keep-mine' | null;
+type Dialog = 'duplicate' | 'rename' | 'archive' | 'keep-mine' | 'restore' | null;
 
 const BACK = { href: routeHref({ screen: 'programs' }), label: 'חזרה לתוכניות' };
 
-/** One program: its days and exercises, and what can be done with it. */
-export function ProgramScreen({
+/**
+ * One program: its days and exercises, and what can be done with it. A template that has been
+ * edited is shown as its personalized version, and that version before its first save as the
+ * template, so that no address leads to an empty screen.
+ */
+export function ProgramScreen(props: {
+  programId: string;
+  /** Why the user is looking at this screen instead of another one, if so. */
+  notice?: string | null;
+}) {
+  const { programs } = useServices();
+  // The program service answers from its current state; subscribing makes this screen follow it.
+  useObservable(programs.state);
+  const mine = programs.customization(props.programId)?.programId;
+  const base = programs.personal(props.programId) ? null : programs.templateOf(props.programId);
+  const programId = mine ?? base?.program.id ?? props.programId;
+  return <ProgramDetails programId={programId} notice={props.notice ?? null} />;
+}
+
+function ProgramDetails({
   programId,
   notice: headNotice = null,
 }: {
   programId: string;
-  /** Why the user is looking at this screen instead of another one, if so. */
   notice?: string | null;
 }) {
   const { programs, catalog, workout, sync } = useServices();
@@ -55,6 +72,7 @@ export function ProgramScreen({
     );
   }
 
+  const basedOn = personal?.template ? programs.template(personal.template.id) : null;
   const isActive = state.active.program.id === programId;
   const archived = personal?.head.archived ?? false;
   const unknown = personal?.unknownExercises ?? [];
@@ -105,12 +123,15 @@ export function ProgramScreen({
       <div className="program-details">
         <p className="program-details__kind">
           {template ? (
-            <span className="pill pill--locked">
-              <Icon name="lock" />
-              תבנית נעולה לעריכה
-            </span>
+            <span className="pill">תבנית מובנית</span>
           ) : (
             <span className="pill">תוכנית אישית</span>
+          )}
+          {basedOn && (
+            <span className="pill">
+              מבוססת על התבנית {basedOn.program.name.he}
+              {personal?.template?.customized ? ' · ערוכה' : ''}
+            </span>
           )}
           {isActive && <span className="pill">פעילה</span>}
           {archived && <span className="pill">בארכיון</span>}
@@ -151,7 +172,8 @@ export function ProgramScreen({
         )}
         {template && (
           <p className="notice">
-            זאת תבנית מובנית ואי אפשר לערוך אותה. כדי לשנות, שכפל אותה לתוכנית אישית.
+            זאת תבנית מובנית. אפשר לערוך אותה: השינויים נשמרים בגרסה האישית שלך, והתבנית המקורית
+            נשארת שמורה ואפשר לשחזר אותה.
           </p>
         )}
 
@@ -165,7 +187,7 @@ export function ProgramScreen({
             <Icon name="copy" />
             שכפל לתוכנית אישית
           </button>
-          {personal && !archived && usable && (
+          {((personal && !archived && usable) || template) && (
             <a
               className="button button--primary"
               href={routeHref({ screen: 'program-edit', programId })}
@@ -174,24 +196,32 @@ export function ProgramScreen({
               עריכת תוכנית
             </a>
           )}
+          {personal?.template?.customized && !archived && (
+            <button type="button" className="button" onClick={() => setDialog('restore')}>
+              <Icon name="reset" />
+              שחזר את התבנית המקורית
+            </button>
+          )}
           {personal && (
             <>
               <button type="button" className="button" onClick={() => setDialog('rename')}>
                 <Icon name="edit" />
                 שנה שם
               </button>
-              <button
-                type="button"
-                className="button"
-                onClick={() =>
-                  archived
-                    ? run(() => programs.setArchived(programId, false), 'השחזור נכשל. נסה שוב.')
-                    : setDialog('archive')
-                }
-              >
-                <Icon name="archive" />
-                {archived ? 'שחזר מהארכיון' : 'העבר לארכיון'}
-              </button>
+              {(archived || !personal.template) && (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() =>
+                    archived
+                      ? run(() => programs.setArchived(programId, false), 'השחזור נכשל. נסה שוב.')
+                      : setDialog('archive')
+                  }
+                >
+                  <Icon name="archive" />
+                  {archived ? 'שחזר מהארכיון' : 'העבר לארכיון'}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -216,6 +246,28 @@ export function ProgramScreen({
           <p>
             תיווצר תוכנית אישית חדשה עם הגרסה האחרונה שלך. היא תועלה למאגר בנפרד. התוכנית הנוכחית
             ממשיכה להציג את הגרסה שבמאגר, ושום קובץ במאגר לא ישתנה.
+          </p>
+        </ConfirmDialog>
+      )}
+      {dialog === 'restore' && basedOn && (
+        <ConfirmDialog
+          title="לשחזר את התבנית המקורית?"
+          confirmLabel="שחזר את התבנית"
+          cancelLabel="ביטול"
+          tone="danger"
+          onConfirm={() => {
+            setDialog(null);
+            run(async () => {
+              await programs.restoreTemplate(programId);
+              setNotice(`התוכנית חזרה לתבנית המקורית ${basedOn.program.name.he}.`);
+            }, 'השחזור נכשל. נסה שוב.');
+          }}
+          onCancel={() => setDialog(null)}
+        >
+          <p>
+            התוכנית תחזור לתוכן של התבנית המקורית, והשינויים שערכת בה יוחלפו. אימונים שכבר בוצעו
+            נשארים בהיסטוריה כפי שהיו, ואימון שכבר התחיל ממשיך כפי שהתחיל.
+            {isActive && ' התוכנית נשארת הפעילה.'}
           </p>
         </ConfirmDialog>
       )}

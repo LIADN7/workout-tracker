@@ -479,13 +479,6 @@ describe('the program editor', () => {
   });
 
   describe('programs that are not edited', () => {
-    it('shows a template read-only and says why', async () => {
-      const context = createTestServices();
-      await show(context, '#/programs/ab/edit');
-      expect(await screen.findByText(/תבנית מובנית אי אפשר לערוך/)).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'שמור תוכנית' })).toBeNull();
-    });
-
     it('does not open an archived program or an unknown one', async () => {
       const context = createTestServices();
       await context.services.programs.load();

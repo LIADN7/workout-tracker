@@ -51,34 +51,35 @@ describe('the programs tab', () => {
     expect(within(active).getByText('אימון ABC')).toBeTruthy();
   });
 
-  it('lists the four built-in templates as locked, each with a way to copy it', async () => {
+  it('lists the four built-in templates, each to activate, edit or copy', async () => {
     await open({}, '#/programs');
     const templates = screen.getByRole('region', { name: 'תבניות מובנות' });
     for (const name of ['אימון ABC', 'אימון AB', 'גוף מלא', 'גוף מלא A/B/C']) {
       expect(within(templates).getAllByText(name).length).toBeGreaterThan(0);
     }
-    expect(within(templates).getAllByText('תבנית נעולה')).toHaveLength(4);
+    expect(within(templates).getAllByText('תבנית מובנית')).toHaveLength(4);
     expect(within(templates).getAllByRole('button', { name: /שכפל לתוכנית אישית/ })).toHaveLength(
       4,
     );
-    // A locked template offers no way to edit or rename it.
-    expect(within(templates).queryByRole('button', { name: /ערוך|שנה שם/ })).toBeNull();
+    // A template is edited directly; nothing has to be copied first.
+    expect(within(templates).getAllByRole('link', { name: /ערוך תוכנית/ })).toHaveLength(4);
+    expect(within(templates).queryByRole('button', { name: /שנה שם/ })).toBeNull();
     expect(screen.getByText(/עוד אין תוכניות אישיות/)).toBeTruthy();
   });
 
-  it('shows a template read-only, with its days, and without editing actions', async () => {
+  it('shows a template with its days, offering to edit it but not to rename or archive it', async () => {
     await open({}, '#/programs/ab');
     expect(await heading('אימון AB')).toBeTruthy();
-    expect(screen.getByText('תבנית נעולה לעריכה')).toBeTruthy();
+    expect(screen.getByText('תבנית מובנית')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: /אימון A · פלג גוף עליון/ })).toBeTruthy();
     expect(
       screen.getByRole('heading', { level: 2, name: /אימון B · פלג גוף תחתון ובטן/ }),
     ).toBeTruthy();
     expect(screen.getByText('לחיצת כתפיים עם משקולות')).toBeTruthy();
-    for (const name of [/שנה שם/, /העבר לארכיון/, /ערוך/]) {
+    for (const name of [/שנה שם/, /העבר לארכיון/, /שחזר את התבנית/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
-      expect(screen.queryByRole('link', { name })).toBeNull();
     }
+    expect(screen.getByRole('link', { name: /עריכת תוכנית/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /שכפל לתוכנית אישית/ })).toBeTruthy();
   });
 

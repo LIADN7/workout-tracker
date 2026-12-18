@@ -22,6 +22,16 @@ history and basic progress, usable offline and synchronized with a private GitHu
 Batch 6 adds program templates, personal programs and a program editor. The original ABC program is
 unchanged and stays the default.
 
+**Batch 6.1** (same branch and pull request) refined it after the owner's review: an expandable
+**שרירים פעילים** section on every exercise card of a workout (primary and secondary muscles, from
+the catalog), a reset button in the collapsed rest timer, supersets of two or three exercises, and
+direct editing of the built-in templates through a personalized version with a way back to the
+original. No schema changed and nothing is migrated; see [programs.md](programs.md),
+[data-format.md](data-format.md#personal-programs) and
+[synchronization.md](synchronization.md#personal-programs). Muscle data was audited against the
+standard exercise references (ExRx and the like): one change, the barbell deadlift now lists the
+quadriceps among its secondary muscles.
+
 ## Batches 2 to 4
 
 Shared the branch `batch/02-04-workout-mvp`; merged as pull request #2 on 2026-12-17 and deployed.
@@ -120,8 +130,9 @@ What was decided and where it is documented:
   but there is no history screen, restore-to-revision or comparison.
 - A conflict is resolved only by keeping the local version as a new program. There is no merge.
 - Archived programs are never deleted from the device or the repository; there is no way to delete one.
-- Dragging is implemented for vertical lists of a dozen items. Moving an exercise from one group or
-  day to another is done with remove and add, or grouping and ungrouping.
+- Dragging is implemented for vertical lists of a dozen items. Moving an exercise into another group
+  of the same day has a button and a list of groups (no dragging between groups); moving one to
+  another day is done with remove and add.
 - Images are downloaded again once after this update (1.5 MB in all).
 - Rolling back to the previous deployment needs the browser to run the new version once more: see
   [data-format.md](data-format.md#upgrading-the-database-version-2-to-3).

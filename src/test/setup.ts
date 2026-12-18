@@ -4,7 +4,7 @@ import { afterEach, beforeEach } from 'vitest';
 // Finishing a workout runs several IndexedDB transactions (fake-indexeddb). With all test files
 // running in parallel this occasionally took longer than the default 1 s wait. A longer wait changes
 // no assertion; a missing element still fails the test.
-configure({ asyncUtilTimeout: 3000 });
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom has no pointer events: a minimal one carries the fields that the drag handling reads.
 if (!('PointerEvent' in window)) {

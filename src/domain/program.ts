@@ -16,6 +16,13 @@ import type { ExerciseCatalog } from './exercise.ts';
 
 export const PROGRAM_SCHEMA_VERSION = 1;
 
+/**
+ * A group holds one exercise, or two or three that are done one after the other (a superset). The
+ * schema always allowed more; three is the limit the app offers and accepts, and no stored program
+ * has more than two.
+ */
+export const MAX_GROUP_EXERCISES = 3;
+
 const decodeSetPrescription = object({
   /** Unique within its exercise slot. */
   id: decodeSlug,
@@ -50,7 +57,7 @@ const decodeExerciseGroup = refine(
         maxSeconds: number({ min: 0, max: 900, integer: true }),
       }),
     ),
-    exercises: array(decodePlannedExercise, { minLength: 1, maxLength: 6 }),
+    exercises: array(decodePlannedExercise, { minLength: 1, maxLength: MAX_GROUP_EXERCISES }),
   }),
   (group) =>
     (group.kind === 'superset') === group.exercises.length > 1

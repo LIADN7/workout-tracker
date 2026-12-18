@@ -4,6 +4,7 @@ import { isTargetCompatible, type Exercise, type ExerciseCatalog } from './exerc
 import { createShortId } from './identity.ts';
 import {
   createProgram,
+  MAX_GROUP_EXERCISES,
   type ExerciseGroup,
   type PlannedExercise,
   type SetPrescription,
@@ -325,31 +326,167 @@ export function moveExerciseInGroup(
   });
 }
 
+/** A group that may take part in a superset: a drop set is never nested into another group. */
+const joinable = (group: ExerciseGroup): boolean => group.kind !== 'drop-set';
+
+const supersetRest = (...groups: ExerciseGroup[]) =>
+  groups.find((group) => group.rest !== null)?.rest ?? { ...SUPERSET_REST };
+
+/** Whether the group can be joined with the group after it (together at most three exercises). */
+export function canJoinWithNext(day: WorkoutDay, groupId: string): boolean {
+  const index = day.groups.findIndex((group) => group.id === groupId);
+  const first = day.groups[index];
+  const second = day.groups[index + 1];
+  return (
+    first !== undefined &&
+    second !== undefined &&
+    joinable(first) &&
+    joinable(second) &&
+    first.exercises.length + second.exercises.length <= MAX_GROUP_EXERCISES
+  );
+}
+
 /**
- * Joins a single exercise with the single exercise after it into a superset. Any muscles may be
- * combined. A drop set or an existing superset is never nested into another group.
+ * Joins a group with the group after it into one superset of two or three exercises, in their
+ * order. Any muscles may be combined. The joined group keeps the id of the first. A drop set is
+ * never nested into another group.
  */
 export function groupWithNext(
   program: WorkoutProgram,
   dayId: string,
   groupId: string,
 ): WorkoutProgram {
-  return updateGroups(program, dayId, (groups) => {
+  return updateGroups(program, dayId, (groups, day) => {
+    if (!canJoinWithNext(day, groupId)) return groups;
     const index = groups.findIndex((group) => group.id === groupId);
     const first = groups[index];
     const second = groups[index + 1];
-    if (!first || !second || first.kind !== 'single' || second.kind !== 'single') return groups;
+    if (!first || !second) return groups;
     const joined: ExerciseGroup = {
       id: first.id,
       kind: 'superset',
-      rest: { ...SUPERSET_REST },
+      rest: supersetRest(first, second),
       exercises: [...first.exercises, ...second.exercises],
     };
     return [...groups.slice(0, index), joined, ...groups.slice(index + 2)];
   });
 }
 
-/** Splits a superset into single exercises in the same order. The first keeps the group id. */
+/** Whether another exercise fits into the group: it has room and is not a drop set. */
+export const canTakeExercise = (group: ExerciseGroup): boolean =>
+  joinable(group) && group.exercises.length < MAX_GROUP_EXERCISES;
+
+/** The superset a group becomes when it takes one more exercise. */
+const withExercise = (group: ExerciseGroup, exercise: PlannedExercise): ExerciseGroup => ({
+  ...group,
+  kind: 'superset',
+  rest: supersetRest(group),
+  exercises: [...group.exercises, exercise],
+});
+
+/**
+ * Adds an exercise of the catalog to the end of a group. A single exercise becomes a superset of
+ * two, a superset of two one of three. The existing exercises are not touched.
+ */
+export function addExerciseToGroup(
+  program: WorkoutProgram,
+  dayId: string,
+  groupId: string,
+  exercise: Exercise,
+  ids: IdFactory = randomIds,
+): WorkoutProgram {
+  return updateGroups(program, dayId, (groups, day) => {
+    const group = groups.find((candidate) => candidate.id === groupId);
+    if (!group || !canTakeExercise(group)) return groups;
+    const slotId = unique('s', new Set(slotsOf(day)), ids);
+    return groups.map((item) =>
+      item === group ? withExercise(group, newExercise(exercise, slotId)) : item,
+    );
+  });
+}
+
+/**
+ * Whether the exercise can be moved into the group: another group that has room and is not a drop
+ * set, from a group that is not a drop set either.
+ */
+export function canMoveToGroup(day: WorkoutDay, slotId: string, targetGroupId: string): boolean {
+  const source = locate(day, slotId);
+  const target = day.groups.find((group) => group.id === targetGroupId);
+  return (
+    source !== null &&
+    target !== undefined &&
+    source.group !== target &&
+    joinable(source.group) &&
+    canTakeExercise(target)
+  );
+}
+
+/**
+ * Moves an existing exercise, with its slot id and settings, to the end of another group. The group
+ * it leaves keeps its other exercises; one that is left with a single exercise becomes a single
+ * exercise block, and an empty one disappears.
+ */
+export function moveExerciseToGroup(
+  program: WorkoutProgram,
+  dayId: string,
+  slotId: string,
+  targetGroupId: string,
+): WorkoutProgram {
+  return updateGroups(program, dayId, (groups, day) => {
+    if (!canMoveToGroup(day, slotId, targetGroupId)) return groups;
+    const moved = locate(day, slotId)?.exercise;
+    if (!moved) return groups;
+    return groups.flatMap((group): ExerciseGroup[] => {
+      if (group.id === targetGroupId) return [withExercise(group, moved)];
+      if (!group.exercises.some((item) => item.slotId === slotId)) return [group];
+      const remaining = group.exercises.filter((item) => item.slotId !== slotId);
+      if (remaining.length === 0) return [];
+      return [
+        remaining.length === 1
+          ? { ...group, kind: 'single', rest: null, exercises: remaining }
+          : { ...group, exercises: remaining },
+      ];
+    });
+  });
+}
+
+/**
+ * Takes an exercise out of a superset and makes it a single exercise block right after the group.
+ * Nothing is deleted: the exercise keeps its slot id and settings. A superset left with one
+ * exercise becomes a single exercise block as well.
+ */
+export function extractExercise(
+  program: WorkoutProgram,
+  dayId: string,
+  slotId: string,
+  ids: IdFactory = randomIds,
+): WorkoutProgram {
+  return updateGroups(program, dayId, (groups) => {
+    const group = groups.find((candidate) =>
+      candidate.exercises.some((item) => item.slotId === slotId),
+    );
+    const exercise = group?.exercises.find((item) => item.slotId === slotId);
+    if (!group || !exercise || group.kind !== 'superset') return groups;
+    if (groups.length >= MAX_GROUPS) return groups;
+    const remaining = group.exercises.filter((item) => item.slotId !== slotId);
+    const single: ExerciseGroup = {
+      id: unique('g', new Set(groups.map((item) => item.id)), ids),
+      kind: 'single',
+      rest: null,
+      exercises: [exercise],
+    };
+    return groups.flatMap((item): ExerciseGroup[] => {
+      if (item !== group) return [item];
+      const left: ExerciseGroup =
+        remaining.length === 1
+          ? { ...group, kind: 'single', rest: null, exercises: remaining }
+          : { ...group, exercises: remaining };
+      return [left, single];
+    });
+  });
+}
+
+/** Splits a superset of two or three exercises into single exercises in the same order. The first keeps the group id. */
 export function ungroup(
   program: WorkoutProgram,
   dayId: string,

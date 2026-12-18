@@ -263,7 +263,14 @@ Programs are small; the live repository will get a new directory `programs/`.
    still scroll the page), the arrow buttons, a superset, save and reload; Hebrew right-to-left
    layout of the editor on the narrowest screen you have. Dragging was tested with real touch events
    in Chromium emulation only.
-10. **Update safety.** The first start after the update keeps the history and an active workout (the
+10. **Edit a template (Batch 6.1).** On A: Programs → **ערוך תוכנית** on a template, change something,
+    save. One program appears in the repository (`programs/p-…/000001.json`, with the template as
+    its origin), the template's card shows **ערוכה**, and no second program is listed. Edit again:
+    `000002.json`, still the same program. On B the same card shows the edited version after a
+    synchronization. **שחזר את התבנית המקורית** on A adds one more file and nothing is deleted.
+    If both devices edit the same template for the first time while offline, one upload is refused
+    and the other device offers **שמור את הגרסה שלי כתוכנית חדשה** (step 8).
+11. **Update safety.** The first start after the update keeps the history and an active workout (the
     update was simulated, not run on your phone). Images are downloaded again once (about 1.5 MB).
 
 Report the result of each step (passed, or the exact message shown). If you finished a test workout

@@ -1,6 +1,7 @@
 import { AppShell } from '../../components/AppShell.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { localDateOf } from '../../domain/identity.ts';
+import { templateDerivativeId } from '../../domain/programRevision.ts';
 import { routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import { accentOf, formatDaysAgo } from '../shared/format.ts';
@@ -22,6 +23,13 @@ export function HomeScreen() {
   const historyState = useObservable(history.state);
   const sessions = historyState.status === 'ready' ? historyState.sessions : [];
   const today = localDateOf(now(), timeZone());
+  // A template and its personalized version are one program to the user: workouts done with either
+  // count for "last done".
+  const sameProgram = new Set([
+    program.id,
+    templateDerivativeId(program.id),
+    programs.templateOf(program.id)?.program.id,
+  ]);
 
   return (
     <AppShell
@@ -50,7 +58,7 @@ export function HomeScreen() {
         {program.days.map((day) => {
           const exercises = day.groups.flatMap((group) => group.exercises);
           const last = sessions.find(
-            (session) => session.program.id === program.id && session.day.id === day.id,
+            (session) => sameProgram.has(session.program.id) && session.day.id === day.id,
           );
           return (
             <li key={day.id}>

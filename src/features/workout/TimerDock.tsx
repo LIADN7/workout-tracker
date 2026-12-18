@@ -56,23 +56,33 @@ export function TimerDock() {
             {formatClock(remainingSeconds)}
           </span>
         </div>
+        <div className="timer__steps">
+          <button
+            type="button"
+            className="timer__step"
+            aria-label="הפחת 15 שניות"
+            disabled={!view.canDecrease}
+            onClick={() => service.adjust(-1)}
+          >
+            <span dir="ltr">−15</span>
+          </button>
+          <button
+            type="button"
+            className="timer__step"
+            aria-label="הוסף 15 שניות"
+            disabled={!view.canIncrease}
+            onClick={() => service.adjust(1)}
+          >
+            <span dir="ltr">+15</span>
+          </button>
+        </div>
         <button
           type="button"
-          className="timer__step"
-          aria-label="הפחת 15 שניות"
-          disabled={!view.canDecrease}
-          onClick={() => service.adjust(-1)}
+          className="timer__reset"
+          aria-label="אפס טיימר"
+          onClick={() => service.reset()}
         >
-          <span dir="ltr">−15</span>
-        </button>
-        <button
-          type="button"
-          className="timer__step"
-          aria-label="הוסף 15 שניות"
-          disabled={!view.canIncrease}
-          onClick={() => service.adjust(1)}
-        >
-          <span dir="ltr">+15</span>
+          <Icon name="reset" />
         </button>
         <button
           type="button"

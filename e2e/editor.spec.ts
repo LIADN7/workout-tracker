@@ -117,7 +117,8 @@ test('editor: add, replace, set, group, drag, ungroup, save and reload', async (
     name: 'גרור כדי לשנות את הסדר בסופר־סט: לחיצת כתפיים עם משקולות',
   });
   const rowHeight = (await shoulder.locator('.er').first().boundingBox())?.height ?? 120;
-  await drag(page, inner, rowHeight + 30);
+  // Past the middle of the next row, whatever the height of the rows.
+  await drag(page, inner, rowHeight * 1.5 + 10);
   const within = await shoulder.getByRole('heading', { level: 3 }).allTextContents();
   expect(within).toEqual(['חתירה במוט T', 'לחיצת כתפיים עם משקולות']);
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppShell } from '../../components/AppShell.tsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import type { EditorDraft } from '../../domain/editorDraft.ts';
+import { templateDerivativeId } from '../../domain/programRevision.ts';
 import { navigate, routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import { useServices } from '../shared/services.ts';
@@ -11,11 +12,13 @@ import { ProgramScreen } from './ProgramScreen.tsx';
 type Resolution =
   | { kind: 'start'; start: EditorStart }
   | { kind: 'missing' }
-  | { kind: 'locked'; reason: 'template' | 'archived' | 'needs-newer-app' };
+  | { kind: 'locked'; reason: 'archived' | 'needs-newer-app' };
 
 /**
  * Opens the editor on the right content: the saved program, or a draft of an unfinished edit of it.
- * Templates, archived programs and programs from a newer app version are not edited.
+ * A built-in template is edited through its personalized version: its address leads there, and
+ * the template itself is never changed. Archived programs and programs from a newer app version
+ * are not edited.
  */
 export function ProgramEditorScreen({ programId }: { programId: string }) {
   const { programs } = useServices();
@@ -24,6 +27,13 @@ export function ProgramEditorScreen({ programId }: { programId: string }) {
   const [result, setResult] = useState<Resolution | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (programs.template(programId)) {
+      navigate(
+        { screen: 'program-edit', programId: templateDerivativeId(programId) },
+        { replace: true },
+      );
+      return;
+    }
     let current = true;
     void (async () => {
       await programs.load();
@@ -85,8 +95,24 @@ function resolve(
   programs: ReturnType<typeof useServices>['programs'],
   restart: () => void,
 ): Resolution {
-  if (programs.template(programId)) return { kind: 'locked', reason: 'template' };
   const personal = programs.personal(programId);
+  const base = programs.templateStart(programId);
+  if (!personal && base) {
+    // The first edit of a template: nothing exists yet, and nothing is created until it is saved.
+    const resumed = draft?.baseRevisionId === null ? draft : null;
+    return {
+      kind: 'start',
+      start: {
+        program: resumed?.program ?? base,
+        saved: base,
+        baseRevisionId: null,
+        fromTemplate: true,
+        notice: resumed ? (
+          <ResumedNotice key="resumed" programId={programId} onDiscarded={restart} />
+        ) : null,
+      },
+    };
+  }
   if (!personal) {
     return draft?.baseRevisionId === null
       ? {
@@ -95,6 +121,7 @@ function resolve(
             program: draft.program,
             saved: { ...draft.program, days: [] },
             baseRevisionId: null,
+            fromTemplate: false,
             notice: null,
           },
         }
@@ -117,6 +144,7 @@ function resolve(
       program,
       saved: head.program,
       baseRevisionId: head.revisionId,
+      fromTemplate: false,
       notice: notices.length > 0 ? notices : null,
     },
   };
@@ -210,7 +238,6 @@ function StaleDraftNotice({ programId, draft }: { programId: string; draft: Edit
 }
 
 const LOCKED_TEXT = {
-  template: 'תבנית מובנית אי אפשר לערוך. שכפל אותה לתוכנית אישית.',
   archived: 'תוכנית בארכיון לא נערכת. שחזר אותה מהארכיון כדי לערוך.',
   'needs-newer-app': 'התוכנית הזאת דורשת גרסה חדשה יותר של האפליקציה ולכן אי אפשר לערוך אותה כאן.',
 } as const;

@@ -31,6 +31,25 @@ export const PERSONAL_PROGRAM_ID = /^p-[0-9a-f]{12}$/;
 
 export const MAX_REVISION = 100_000;
 
+/**
+ * The personal program that holds a user's edits of a built-in template. Editing a template never
+ * changes it: the edits are saved as revisions of this program, which every device derives in the
+ * same way, so that one template has one personalized version and no copy is made per edit or per
+ * device. A device that never customized the template simply has no program with this id. The
+ * result must never change, because stored and synchronized programs carry it (a test pins it).
+ */
+export function templateDerivativeId(templateId: string): string {
+  // Two 32-bit FNV-1a hashes with different offsets give the 48 bits of a personal program id.
+  const hash = (offset: number): string => {
+    let value = offset;
+    for (let index = 0; index < templateId.length; index += 1) {
+      value = Math.imul(value ^ templateId.charCodeAt(index), 16_777_619) >>> 0;
+    }
+    return value.toString(16).padStart(8, '0');
+  };
+  return `p-${hash(0x811c9dc5)}${hash(0x9747b28c).slice(0, 4)}`;
+}
+
 const decodeOrigin = object({
   /** The built-in template that this program was duplicated from. */
   templateId: decodeSlug,

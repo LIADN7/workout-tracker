@@ -4,22 +4,23 @@ How a user works with programs, and the rules behind it. Content of the template
 [program-templates.md](program-templates.md). Storage: [data-format.md](data-format.md#personal-programs).
 Synchronization: [synchronization.md](synchronization.md#personal-programs).
 
-![Home with a personal program, program library, a locked template, the editor, exercise settings, a superset, dragging, the exercise picker, an exercise with its muscle map, and the filtered library (375 px wide, Chromium emulation, Batch 6)](screens-batch6.png)
+![Home with a personal program, program library, a template, the editor, exercise settings, a superset, dragging, the exercise picker, an exercise with its muscle map, and the filtered library (375 px wide, Chromium emulation, Batch 6)](screens-batch6.png)
 
 ## What the user can do
 
-| Where                                        | What                                                                                          |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Home (**אימונים**)                           | Shows the active program, its days and a **החלף תוכנית** link. Starting a workout is here     |
-| **תוכניות**                                  | Active program, personal programs, the four locked templates, the archive, **תוכנית חדשה**    |
-| Template or program screen                   | Read the days and exercises, **הפעל תוכנית**, **שכפל לתוכנית אישית**                          |
-| Personal program screen                      | **עריכת תוכנית**, **שנה שם**, **העבר לארכיון** / **שחזר מהארכיון**, sync status and conflicts |
-| Editor                                       | Everything in the table below, then **שמור תוכנית**                                           |
-| Settings → **ספריית תרגילים**, or the picker | The exercise library: search, filters by body area and equipment, details, muscle map         |
+| Where                                        | What                                                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Home (**אימונים**)                           | Shows the active program, its days and a **החלף תוכנית** link. Starting a workout is here      |
+| **תוכניות**                                  | Active program, personal programs, the four templates (editable), the archive, **תוכנית חדשה** |
+| Template screen                              | Read the days and exercises, **עריכת תוכנית**, **הפעל תוכנית**, **שכפל לתוכנית אישית**         |
+| Personal program screen                      | **עריכת תוכנית**, **שנה שם**, **העבר לארכיון** / **שחזר מהארכיון**, sync status and conflicts  |
+| Editor                                       | Everything in the table below, then **שמור תוכנית**                                            |
+| Settings → **ספריית תרגילים**, or the picker | The exercise library: search, filters by body area and equipment, details, muscle map          |
 
-- **Templates are locked.** ABC, AB, Full Body and Full Body A/B/C can be used as they are or
-  duplicated; they have no edit action. Duplicating keeps the template's ids and records it as the
-  program's origin.
+- **Templates are edited directly, and never changed.** ABC, AB, Full Body and Full Body A/B/C have
+  **עריכת תוכנית** like any program. The template itself stays as it is in the app; the edits are
+  saved as revisions of one **personalized version** of that template (see below). Duplicating still
+  makes a separate personal program, and keeps the template's ids and records it as the origin.
 - **Activating** a program is a choice of this device only. Another phone or browser has its own. A
   missing, archived or too-new chosen program falls back to ABC with a notice; the choice is kept.
 - **Archiving** hides a program and never deletes anything; restoring is another revision. History
@@ -27,21 +28,49 @@ Synchronization: [synchronization.md](synchronization.md#personal-programs).
 - **A running workout** keeps the program it started with, whatever is edited, archived or activated
   meanwhile.
 
+### Editing a built-in template
+
+- **First save creates the personalized version, later saves reuse it.** Its program id is derived
+  from the template id (`templateDerivativeId`, a fixed function pinned by a test), so a template has
+  at most one personalized version on a device and on every device that synchronizes: it is an
+  ordinary personal program (immutable revisions, sync, backup) whose first revision records the
+  template as its origin. Opening the editor creates nothing, and leaving it unchanged asks nothing.
+- **It stands for the template.** In the library the template's card shows the personalized version
+  (with an **ערוכה** tag), activating the template activates it, and a template that was active stays
+  active as the edited version after the first save. The active program is still a choice of this
+  device only; only the id of the template, or of the program, is stored.
+- **Restoring the original.** **שחזר את התבנית המקורית** (shown while the version differs from the
+  template) asks for confirmation and then saves the template's content as the next revision: nothing
+  is deleted and the program stays active. Earlier revisions stay in the chain (there is no screen
+  to return to one, see the limits in the roadmap).
+- **Archiving** is not offered for a personalized version; restoring the original does the job. If
+  one is archived anyway (another device), the original template is shown and used again until it is
+  restored from the archive.
+- **Two devices that edit the same template offline** both create revision 1 of the same program;
+  the second upload is refused (create-only files), the existing conflict handling keeps both and
+  offers **שמור את הגרסה שלי כתוכנית חדשה**. Nothing is overwritten.
+- Completed workouts and running workouts are unaffected, as for any program edit.
+
 ## The editor
 
-| Action                   | How                                                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Add, replace, remove     | **הוסף תרגיל**, **החלף**, **הסר**. The picker is the exercise library; replacing starts with the same body area selected, and the filter can be cleared |
-| Reorder                  | Drag the handle, or the arrow buttons, or the arrow keys on the handle                                                                                  |
-| Superset                 | **קבץ עם התרגיל הבא לסופר־סט** joins two single exercises (any muscles); **פרק סופר־סט** splits it. Larger supersets from older content stay whole      |
-| Sets and repetitions     | **הגדרות** of an exercise: sets, optional sets, repetitions from–to or "quality repetitions", seconds for held exercises                                |
-| Optional, per side, drop | The same panel. A drop set is a single exercise whose last required set is continued with less weight; it is never inside a superset                    |
-| Days                     | **הוסף אימון**, rename the day, **מחק את האימון הזה**. Letters follow the order (A, B, C…)                                                              |
-| Undo                     | **בטל שינוי** steps back through the edits of this session                                                                                              |
-| Save                     | **שמור תוכנית** creates exactly one revision. Nothing is created by single edits                                                                        |
+| Action                   | How                                                                                                                                                                                                                                                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add, replace, remove     | **הוסף תרגיל**, **החלף**, **הסר**. The picker is the exercise library; replacing starts with the same body area selected, and the filter can be cleared                                                                                                                                                                    |
+| Reorder                  | Drag the handle, or the arrow buttons, or the arrow keys on the handle                                                                                                                                                                                                                                                     |
+| Superset (2 or 3)        | **קבץ עם התרגיל הבא לסופר־סט** / **קבץ עם הסופר־סט הבא** joins a group with the next one (any muscles, at most three exercises together); **צרף תרגיל לסופר־סט** adds one from the library; **העבר** moves an existing exercise into another group; **הוצא** takes one out without deleting it; **פרק סופר־סט** splits all |
+| Sets and repetitions     | **הגדרות** of an exercise: sets, optional sets, repetitions from–to or "quality repetitions", seconds for held exercises                                                                                                                                                                                                   |
+| Optional, per side, drop | The same panel. A drop set is a single exercise whose last required set is continued with less weight; it is never inside a superset                                                                                                                                                                                       |
+| Days                     | **הוסף אימון**, rename the day, **מחק את האימון הזה**. Letters follow the order (A, B, C…)                                                                                                                                                                                                                                 |
+| Undo                     | **בטל שינוי** steps back through the edits of this session                                                                                                                                                                                                                                                                 |
+| Save                     | **שמור תוכנית** creates exactly one revision. Nothing is created by single edits                                                                                                                                                                                                                                           |
 
 Rules that the editor enforces (in `src/domain/programEditing.ts`, with tests):
 
+- A group has one, two or three exercises (`MAX_GROUP_EXERCISES`); more is refused by the editor and by
+  the decoder. A group left with one exercise becomes a single exercise block, with no rest advice.
+  Exercises keep their slot ids and settings when grouped, moved, extracted or split; the number of
+  sets and the repetitions are never changed, and the exercises of one group may differ in both.
+- A drop set is never joined, moved into or out of a superset: turn the drop off first.
 - A day cannot be saved without an exercise; the editor says which day.
 - Replacing an exercise gives its place a **new slot id**, keeps the number of sets and which are
   optional, keeps the target only if it fits (seconds for held exercises, repetitions for the rest),
@@ -94,3 +123,12 @@ The muscle map (`src/features/shared/MuscleMap.tsx`) is an original front and ba
 for this project. Primary muscles are solid, secondary ones hatched, and the same information is
 written next to it, so colour is never the only signal. It is a simplified educational picture, not a
 medical diagram. It uses no inline style, so the content security policy is unchanged.
+
+### Known limits of the template editing
+
+- A backup restore adds only revisions whose number is free. A device that already customized a
+  template has revision 1 of the same personalized program, so a backup's edits of that template
+  count as **conflicts** in the restore summary and are not imported (the backup file keeps them).
+  Restore before customizing, or copy the program's content by hand.
+- A device that never edited a template shows the edited version once it has synchronized, without a
+  notice; its own choice of the active program (the template) is unchanged.

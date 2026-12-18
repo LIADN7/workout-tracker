@@ -377,6 +377,7 @@
 
 .timer__title {
   overflow: hidden;
+  text-overflow: ellipsis;
   color: #d3dfe9;
   font-size: 0.8125rem;
   line-height: 1.2;
@@ -421,6 +422,17 @@
   background: none;
 }
 
+/* The two steps sit in the row of the other controls, or together in a row of their own. */
+.timer__steps {
+  display: contents;
+}
+
+/* Six controls share one row on a phone: the touch size is kept, the spacing is tightened. */
+.timer button:not(.chip).timer__step,
+.timer button:not(.chip).timer__reset {
+  inline-size: var(--touch);
+}
+
 .timer__more .icon {
   transform: rotate(180deg);
 }
@@ -431,6 +443,55 @@
 
 .timer button:disabled {
   opacity: 0.4;
+}
+
+/*
+ * On the narrowest phones the clock would be squeezed out, so the dock takes two rows. The first
+ * holds the clock with reset, start and options; the second holds the two 15-second steps, each as
+ * wide as half of the row.
+ */
+@media (max-width: 23rem) {
+  .timer__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--touch) 3.5rem var(--touch);
+    gap: 0.375rem;
+  }
+
+  .timer__steps {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .timer button:not(.chip).timer__step {
+    inline-size: auto;
+    block-size: var(--touch);
+  }
+
+  .timer__display,
+  .timer__reset,
+  .timer__start,
+  .timer__more {
+    grid-row: 1;
+  }
+
+  .timer__display {
+    grid-column: 1;
+  }
+
+  .timer__reset {
+    grid-column: 2;
+  }
+
+  .timer__start {
+    grid-column: 3;
+  }
+
+  .timer__more {
+    grid-column: 4;
+  }
 }
 
 /* Four presets in one row, then reset and mute below them. */

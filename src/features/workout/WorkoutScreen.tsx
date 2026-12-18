@@ -155,8 +155,8 @@ function RestHint({
 }) {
   return (
     <p className="workout-group__rest">
-      {count === 2 ? 'שני התרגילים ברצף' : 'התרגילים ברצף'}, ואז מנוחה של{' '}
-      {`⁦${rest.minSeconds}–${rest.maxSeconds}⁩`} שניות
+      {count === 2 ? 'שני התרגילים ברצף' : count === 3 ? 'שלושת התרגילים ברצף' : 'התרגילים ברצף'},
+      ואז מנוחה של {`⁦${rest.minSeconds}–${rest.maxSeconds}⁩`} שניות
     </p>
   );
 }

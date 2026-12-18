@@ -9,12 +9,12 @@ test('programs: browse the templates, copy AB, activate it and train from it', a
   await page.goto(`${BASE_PATH}#/programs`);
   await expect(page.getByRole('heading', { level: 1, name: 'תוכניות' })).toBeVisible();
   const templates = page.getByRole('region', { name: 'תבניות מובנות' });
-  await expect(templates.getByText('תבנית נעולה')).toHaveCount(4);
+  await expect(templates.getByText('תבנית מובנית', { exact: true })).toHaveCount(4);
   await expectGoodScreen(page, 'program library');
 
   await templates.getByRole('link', { name: /^אימון AB(?!C)/ }).click();
-  await expect(page.getByText('תבנית נעולה לעריכה')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'עריכת תוכנית' })).toHaveCount(0);
+  await expect(page.locator('.pill', { hasText: /^תבנית מובנית$/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'עריכת תוכנית' })).toBeVisible();
   await expectGoodScreen(page, 'template details');
 
   await duplicateAb(page, 'האימון שלי');

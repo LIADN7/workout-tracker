@@ -10,7 +10,7 @@ the same contents as hand-written expectations. It exists so that the training c
 reviewed without reading code. Increase a template's `version` whenever its content changes.
 
 **Principles.** No weekly schedule, no required order of days and no automatic recommendation: the
-user picks the workout of the day, as with ABC. Supersets pair any two exercises. At most eight
+user picks the workout of the day, as with ABC. Supersets combine two or three exercises of any kind. At most eight
 required exercises a day (AB day B has a ninth, optional one). The Hebrew guidance texts of a
 template say the same: choose the workout that suits you, warm up, keep one or two repetitions in
 reserve.
