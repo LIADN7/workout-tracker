@@ -1,16 +1,23 @@
 import { useState } from 'react';
+import type { PersonalProgram } from '../../application/programService.ts';
 import { AppShell } from '../../components/AppShell.tsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { Icon } from '../../components/Icon.tsx';
+import type { ExerciseCatalog } from '../../domain/exercise.ts';
 import type { WorkoutProgram } from '../../domain/program.ts';
 import { navigate, routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import { useObservable, useServices } from '../shared/services.ts';
+import {
+  programSync,
+  PROGRAM_CONFLICT_EXPLANATION,
+  PROGRAM_ISSUE_EXPLANATION,
+} from '../shared/syncText.ts';
 import { NameDialog } from './NameDialog.tsx';
 import { ProgramOverview } from './ProgramOverview.tsx';
 import { describeProgram } from './programText.ts';
 
-type Dialog = 'duplicate' | 'rename' | 'archive' | null;
+type Dialog = 'duplicate' | 'rename' | 'archive' | 'keep-mine' | null;
 
 const BACK = { href: routeHref({ screen: 'programs' }), label: 'חזרה לתוכניות' };
 
@@ -23,8 +30,9 @@ export function ProgramScreen({
   /** Why the user is looking at this screen instead of another one, if so. */
   notice?: string | null;
 }) {
-  const { programs, catalog, workout } = useServices();
+  const { programs, catalog, workout, sync } = useServices();
   const state = useObservable(programs.state);
+  const syncState = useObservable(sync.state);
   const workoutState = useObservable(workout.state);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -106,7 +114,19 @@ export function ProgramScreen({
           )}
           {isActive && <span className="pill">פעילה</span>}
           {archived && <span className="pill">בארכיון</span>}
+          {personal && <ProgramSyncBadge program={personal} />}
         </p>
+
+        {personal && (
+          <SyncIssueNotice
+            program={personal}
+            connected={syncState.connection === 'connected'}
+            syncing={syncState.syncing}
+            onKeepMine={() => setDialog('keep-mine')}
+            onRetry={(revisionId) => run(() => sync.retryRevision(revisionId), 'הניסיון נכשל.')}
+            catalog={catalog}
+          />
+        )}
 
         {headNotice !== null && (
           <p className="notice" role="alert">
@@ -179,6 +199,26 @@ export function ProgramScreen({
         <ProgramOverview program={program} catalog={catalog} />
       </div>
 
+      {dialog === 'keep-mine' && personal?.conflict && (
+        <ConfirmDialog
+          title="לשמור את הגרסה שלך כתוכנית חדשה?"
+          confirmLabel="שמור כתוכנית חדשה"
+          cancelLabel="ביטול"
+          onConfirm={() => {
+            setDialog(null);
+            run(async () => {
+              const [copyId] = await programs.keepLocalVersion(programId);
+              if (copyId) navigate({ screen: 'program', programId: copyId });
+            }, 'הפעולה לא הושלמה. ייתכן שהתוכנית השתנתה בינתיים. רענן ונסה שוב.');
+          }}
+          onCancel={() => setDialog(null)}
+        >
+          <p>
+            יווצרת תוכנית אישית חדשה עם הגרסה האחרונה שלך. היא תועלה למאגר בנפרד. התוכנית הנוכחית
+            ממשיכה להציג את הגרסה שבמאגר, ושום קובץ במאגר לא ישתנה.
+          </p>
+        </ConfirmDialog>
+      )}
       {dialog === 'duplicate' && (
         <NameDialog
           title="שכפול לתוכנית אישית"
@@ -224,5 +264,72 @@ export function ProgramScreen({
         </ConfirmDialog>
       )}
     </AppShell>
+  );
+}
+
+function ProgramSyncBadge({ program }: { program: PersonalProgram }) {
+  const { sync } = useServices();
+  const state = useObservable(sync.state);
+  if (!state.loaded) return null;
+  const { status, label, icon } = programSync(program, state);
+  return (
+    <span className="sync-badge" data-status={status}>
+      <Icon name={icon} />
+      {label}
+    </span>
+  );
+}
+
+/** A conflict, or an upload that was refused: what happened, what is safe, and what to do. */
+function SyncIssueNotice(props: {
+  program: PersonalProgram;
+  connected: boolean;
+  syncing: boolean;
+  catalog: ExerciseCatalog;
+  onKeepMine: () => void;
+  onRetry: (revisionId: string) => void;
+}) {
+  const { program, connected, syncing, catalog, onKeepMine, onRetry } = props;
+  const issue = program.lineage.tailIssue;
+  if (program.conflict) {
+    const mine = program.conflict.tips[0];
+    return (
+      <div className="notice notice--error" role="alert">
+        <p>
+          <strong>התנגשות עם המאגר.</strong> {PROGRAM_CONFLICT_EXPLANATION}
+        </p>
+        <div className="program-details__actions">
+          <button type="button" className="button button--primary" onClick={onKeepMine}>
+            שמור את הגרסה שלי כתוכנית חדשה
+          </button>
+        </div>
+        {mine && (
+          <details className="disclosure">
+            <summary>
+              הצג את הגרסה שלי
+              <Icon name="chevron" />
+            </summary>
+            <ProgramOverview program={mine.program} catalog={catalog} />
+          </details>
+        )}
+      </div>
+    );
+  }
+  const revision = issue?.revisions[0];
+  if (!issue || !revision || issue.issue === 'conflict') return null;
+  return (
+    <div className="notice notice--error" role="alert">
+      <p>{PROGRAM_ISSUE_EXPLANATION[issue.issue]}</p>
+      {connected && (
+        <button
+          type="button"
+          className="button"
+          disabled={syncing}
+          onClick={() => onRetry(revision.revisionId)}
+        >
+          {issue.issue === 'removed' ? 'העלה שוב' : 'נסה שוב'}
+        </button>
+      )}
+    </div>
   );
 }

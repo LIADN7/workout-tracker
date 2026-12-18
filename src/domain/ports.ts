@@ -1,3 +1,4 @@
+import type { ProgramRestoreOutcome } from './programRestore.ts';
 import type { ProgramRevision } from './programRevision.ts';
 import type { RevisionState } from './programLineage.ts';
 import type { ActiveWorkout, WorkoutSession } from './session.ts';
@@ -118,4 +119,9 @@ export interface ProgramStore {
    * is no longer what the caller saw.
    */
   keepLocalWork(request: KeepLocalWork): Promise<void>;
+  /**
+   * Adds revisions from a backup in one transaction, under the rules of `planProgramRestore`.
+   * They wait for synchronization like any new revision; nothing is marked as confirmed.
+   */
+  restoreRevisions(revisions: readonly ProgramRevision[]): Promise<ProgramRestoreOutcome>;
 }

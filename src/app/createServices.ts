@@ -53,17 +53,19 @@ export function createServices(platform: Partial<Platform> = {}): Services {
     remote: new GitHubStore(session, { fetch, now }),
     session,
     onImported: () => history.reload(),
+    onProgramsChanged: () => programs.load(),
     now,
     sleep,
   });
+  const programStore = new IndexedDbProgramStore(database);
   const programs = new ProgramService({
-    store: new IndexedDbProgramStore(database),
+    store: programStore,
     preferences,
     catalog: exerciseCatalog,
     templates: builtInTemplates,
     defaultProgramId: DEFAULT_PROGRAM_ID,
     now,
-    onSaved: () => undefined,
+    onSaved: () => void sync.programSaved(),
   });
   return {
     catalog: exerciseCatalog,
@@ -87,11 +89,13 @@ export function createServices(platform: Partial<Platform> = {}): Services {
     sync,
     backup: new BackupService({
       store,
+      programs: programStore,
       history,
       notSynchronized: async () =>
         new Set((await syncStore.load()).outbox.map((entry) => entry.sessionId)),
       // Reads the bookkeeping again and uploads the restored workouts if connected.
       onRestored: () => void sync.resumed(),
+      onProgramsRestored: () => programs.load(),
       now,
       timeZone,
     }),

@@ -75,16 +75,18 @@ without `completedAt`. Drafts stay on the device and are never uploaded.
 ## Local database
 
 IndexedDB database `workout-tracker` (all GitHub Pages projects of one account share an origin, hence
-the specific name), currently version 2:
+the specific name), currently version 3:
 
-| Store         | Key         | Content                                                               |
-| ------------- | ----------- | --------------------------------------------------------------------- |
-| `drafts`      | `slot`      | The one active workout with a revision number                         |
-| `sessions`    | `id`        | Completed workouts                                                    |
-| `preferences` | `key`       | Rest timer state                                                      |
-| `outbox`      | `sessionId` | Workouts that are not confirmed in the repository, with an issue code |
-| `remoteFiles` | `path`      | Files seen in the repository: content hash and what became of them    |
-| `syncMeta`    | `key`       | ETag and time of the last complete download                           |
+| Store              | Key          | Content                                                                      |
+| ------------------ | ------------ | ---------------------------------------------------------------------------- |
+| `drafts`           | `slot`       | The one active workout with a revision number                                |
+| `sessions`         | `id`         | Completed workouts                                                           |
+| `preferences`      | `key`        | Rest timer state                                                             |
+| `outbox`           | `sessionId`  | Workouts that are not confirmed in the repository, with an issue code        |
+| `remoteFiles`      | `path`       | Files seen in the repository: content hash and what became of them           |
+| `syncMeta`         | `key`        | ETag and time of the last complete download                                  |
+| `programRevisions` | `revisionId` | Immutable personal program revisions (version 3), indexed by program         |
+| `programSync`      | `revisionId` | Per revision: upload issue, and the program it was set aside for (version 3) |
 
 - Finishing a workout removes the draft, stores the session and adds the outbox entry in **one
   transaction**. Repeating it returns the stored workout and changes nothing.
@@ -97,17 +99,90 @@ the specific name), currently version 2:
 ones are never edited; a change is a new entry at the end. `indexedDbWorkoutStore.test.ts` upgrades a
 filled database from every earlier version and checks that the data survives.
 
+## Personal programs
+
+Source: `src/domain/programRevision.ts`, `programLineage.ts`, `programEditing.ts`, `workoutPlan.ts`. Built-in
+templates are code and are never stored.
+
+A personal program is a chain of **immutable revisions**. A revision is an envelope around the existing
+program content:
+
+```jsonc
+{
+  "schemaVersion": 1, // of this envelope. Not the revision number, not the content schema
+  "programId": "p-0123456789ab", // p- and 12 hex digits, generated once, permanent
+  "revision": 3, // 1, 2, 3 … saves of this program; equals program.version
+  "revisionId": "…uuid v4…", // identity of this save
+  "parentRevisionId": "…uuid…", // the save it continues; null only for revision 1
+  "origin": { "templateId": "ab", "templateVersion": 1 }, // or null
+  "archived": false, // archiving and restoring are revisions
+  "savedAt": "2026-03-10T08:00:00.000Z",
+  "program": {/* WorkoutProgram: schemaVersion 1, id = programId, version = revision, days… */},
+}
+```
+
+The decoder rejects, among others: another program's content, a version that differs from the
+revision number, a parent that does not fit the number, a day without exercises, and unknown
+properties. A revision that names an exercise this app version does not know **is valid and is kept**;
+the program is shown as "needs a newer app" and cannot be started, activated, copied or edited.
+Newer envelope or content schemas are reported as unsupported, not as damaged.
+
+**Which revision is the program.** Never the highest number. Two devices that edit offline both
+create "revision 3", with different ids; a later "revision 4" of one of them continues only its own 3.
+The program is therefore the chain that starts at revision 1 in which every revision names the one
+before as its parent; where two revisions continue the same parent, the one the repository holds
+wins, otherwise the older one. Anything else is kept and never adopted or uploaded: _diverged_ (device
+only, branches off the chain), _incompatible_ (in the repository but not continuing the chain) or
+_orphaned_ (history missing). It is a pure function of what the device holds, so the answer does not
+depend on the order in which revisions arrived (`programLineage.test.ts`).
+
+A save is accepted only if it continues the head that the same transaction reads (compare-and-set),
+which is what keeps two tabs from forking a program.
+
+**Other device-local records** (preference store, never synchronized): `activeProgram` (the chosen
+program), `editorDraft:<programId>` (an unsaved edit) and `newProgramDrafts` (ids of programs that
+exist only as a draft).
+
+**An active workout** stores, next to the workout (not inside it), a _plan_: the rest advice of each
+group and the program's notes of each slot, copied when the workout starts, plus the revision id. It
+replaces the lookup of the current program that the first release did. A draft written by the first
+release has no plan; it is recognised by program id and version (only ABC version 1 can be). The
+completed workout and its schema are unchanged, and so are their paths.
+
+### Upgrading the database (version 2 to 3)
+
+Migration 3 only creates the two stores and their index; nothing that exists is read or changed. It is
+tested by writing a database exactly as the released app does (workouts, an active draft, the upload
+queue, known remote files, ETag, preferences), opening it with the new code, and in the browser by the
+same in `e2e/upgrade.spec.ts`. One deliberate effect: the stored listing ETag is no longer trusted
+(the bookkeeping version changed), so the first synchronization after the update lists the whole
+repository once and also finds program files.
+
+**Compatibility with the version that is live now.** After the upgrade the database is version 3. If
+the previous version of the app ran again (a rolled back deployment, or a tab that was open before the
+update), it cannot open version 3: the browser refuses with a version error and the old code shows its
+error screen; no data is touched. An old tab that is open when the new version upgrades closes its
+connection and works again after a reload. Rolling the deployment back therefore needs the owner to
+accept that the old version cannot read this browser's data until the new one runs again; fixes go
+forward. The old version also ignores program files in the repository (it lists `sessions/` only).
+
 ## Remote files
 
 ```text
 LIADN7/workout-tracker-data (private, default branch)
-└── sessions/YYYY/MM/<workout id>.json
+├── sessions/YYYY/MM/<workout id>.json
+└── programs/<program id>/<six digit revision>.json
 ```
+
+- Program revisions: `programs/p-0123456789ab/000003.json`, the envelope above, same formatting rules
+  as workouts. Created once, never updated, never deleted. The path is derived from the content and
+  checked when a file is read: a file at a path that its content does not name is reported as
+  unreadable.
 
 - One file per completed workout: UTF-8 JSON as above, indented by two spaces, with a final newline.
 - `YYYY/MM` comes from `localDate`. The path depends only on fields that never change, so every retry
   targets the same file.
-- Files outside `sessions/` and files that do not end in `.json` are ignored.
+- Files outside `sessions/` and `programs/`, and files that do not end in `.json`, are ignored.
 - A file is accepted only if it validates **and** lies at the path that its own content implies.
 
 **Backup files** wrap completed workouts in this format in a small versioned envelope; see

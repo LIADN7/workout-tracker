@@ -18,6 +18,7 @@ import {
   PERSONAL_PROGRAM_ID,
   type ProgramRevision,
 } from '../../domain/programRevision.ts';
+import { planProgramRestore, type ProgramRestoreOutcome } from '../../domain/programRestore.ts';
 import { requestResult, type LocalDatabase } from './database.ts';
 
 /** A stored revision: the immutable envelope, filed by what is needed to find it. */
@@ -170,6 +171,24 @@ export class IndexedDbProgramStore implements ProgramStore {
         };
         await requestResult(store('programSync').put(record));
       }
+    });
+  }
+
+  restoreRevisions(revisions: readonly ProgramRevision[]): Promise<ProgramRestoreOutcome> {
+    const incoming = revisions.map((revision) => decodeProgramRevision(revision));
+    return this.database.transaction([...STORES], 'readwrite', async (store) => {
+      const [records, sync, files] = await Promise.all([
+        requestResult<unknown[]>(store('programRevisions').getAll()),
+        requestResult<unknown[]>(store('programSync').getAll()),
+        requestResult<unknown[]>(store('remoteFiles').getAll(programFiles())),
+      ]);
+      const { states } = statesOf(records, sync, files);
+      const { revisions: toAdd, ...outcome } = planProgramRestore(
+        states.map(({ revision }) => revision),
+        incoming,
+      );
+      for (const revision of toAdd) await this.#add(store, revision);
+      return outcome;
     });
   }
 

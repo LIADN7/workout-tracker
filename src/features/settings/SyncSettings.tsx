@@ -11,8 +11,12 @@ import {
   describeProblem,
   formatLocalOnly,
   formatPending,
+  formatProgramsLocalOnly,
+  formatProgramsPending,
   ISSUE_EXPLANATION,
   pendingCount,
+  PROGRAM_CONFLICT_EXPLANATION,
+  PROGRAM_ISSUE_EXPLANATION,
 } from '../shared/syncText.ts';
 import { newTokenUrl, TOKEN_EXPIRY_DAYS } from './newTokenUrl.ts';
 
@@ -62,6 +66,7 @@ const CONNECTION_LABEL: Record<SyncState['connection'], string> = {
 
 function ConnectionStatus({ state }: { state: SyncState }) {
   const pending = pendingCount(state);
+  const programs = state.programsWaiting;
   const connected = state.connection === 'connected';
   return (
     <div className="sync__status" data-connection={state.connection}>
@@ -77,6 +82,9 @@ function ConnectionStatus({ state }: { state: SyncState }) {
           : state.loaded && 'אין אימונים שממתינים לסנכרון'}
         {state.lastSyncAt && <LastSync at={state.lastSyncAt} />}
       </p>
+      {programs > 0 && (
+        <p>{connected ? formatProgramsPending(programs) : formatProgramsLocalOnly(programs)}</p>
+      )}
     </div>
   );
 }
@@ -201,11 +209,15 @@ function ConnectForm({ connecting }: { connecting: boolean }) {
 
 /** Workouts and repository files that cannot be synchronized without a decision by the user. */
 function SyncIssues({ state }: { state: SyncState }) {
-  const { sync, history } = useServices();
+  const { sync, history, programs } = useServices();
   const historyState = useObservable(history.state);
+  const programsState = useObservable(programs.state);
   const issues = [...state.outbox.values()].filter((entry) => entry.issue !== null);
   const { unusableFiles } = state;
-  if (issues.length + unusableFiles.length === 0) return null;
+  const programIssues = programsState.personal.filter(
+    (item) => item.conflict !== null || item.lineage.tailIssue !== null,
+  );
+  if (issues.length + unusableFiles.length + programIssues.length === 0) return null;
   const sessions = historyState.status === 'ready' ? historyState.sessions : [];
 
   return (
@@ -239,6 +251,36 @@ function SyncIssues({ state }: { state: SyncState }) {
                 )}
               </li>
             )
+          );
+        })}
+        {programIssues.map((item) => {
+          const issue = item.lineage.tailIssue?.issue;
+          const revision = item.lineage.tailIssue?.revisions[0];
+          return (
+            <li key={item.programId}>
+              <h3>
+                <a href={routeHref({ screen: 'program', programId: item.programId })}>
+                  התוכנית {item.head.program.name.he}
+                </a>
+              </h3>
+              <p>
+                {item.conflict || issue === 'conflict'
+                  ? PROGRAM_CONFLICT_EXPLANATION
+                  : issue
+                    ? PROGRAM_ISSUE_EXPLANATION[issue as 'rejected' | 'removed']
+                    : ''}
+              </p>
+              {state.connection === 'connected' && !item.conflict && revision && (
+                <button
+                  type="button"
+                  className="chip"
+                  disabled={state.syncing}
+                  onClick={() => void sync.retryRevision(revision.revisionId)}
+                >
+                  {issue === 'removed' ? 'העלה שוב' : 'בדוק שוב'}
+                </button>
+              )}
+            </li>
           );
         })}
         {unusableFiles.map(({ path, status }) => (

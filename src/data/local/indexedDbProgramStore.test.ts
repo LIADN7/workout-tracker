@@ -272,7 +272,9 @@ describe('upgrade from the released database', () => {
     const sync = await new IndexedDbSyncStore(database).load();
     expect(sync.outbox).toEqual([{ sessionId: waiting.id, issue: null }]);
     expect(sync.files.map((file) => file.sessionId)).toEqual([finished.id]);
-    expect(sync.etag).toBe('W/"etag"');
+    // The first listing after the upgrade is complete again, so that files of a kind this app did
+    // not know before are found: the old ETag is not used.
+    expect(sync.etag).toBeNull();
     expect(await new IndexedDbPreferenceStore(database).read('timerMuted')).toBe(true);
 
     // The new stores exist, are empty, and work.

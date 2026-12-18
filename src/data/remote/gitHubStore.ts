@@ -16,7 +16,8 @@ const TIMEOUT_MS = 20_000;
 const DEFAULT_LIMIT_WAIT_MS = 60_000;
 /** Far above any real limit; keeps a nonsensical header from breaking timers and dates. */
 const MAX_LIMIT_WAIT_MS = 24 * 60 * 60_000;
-const SESSIONS_DIRECTORY = 'sessions';
+/** The top-level directories of the data repository that this app reads and writes. */
+const DIRECTORIES = ['sessions', 'programs'];
 
 type Options = { fetch: typeof fetch; now: () => number };
 type ApiRequest = { method?: 'GET' | 'PUT'; body?: unknown; etag?: string | null };
@@ -56,7 +57,7 @@ export class GitHubStore implements RemoteStore {
     if (root === null) return null;
     const entries = root.truncated
       ? await this.#walk(this.#branch, signal)
-      : root.entries.filter(({ path }) => path.startsWith(`${SESSIONS_DIRECTORY}/`));
+      : root.entries.filter(({ path }) => DIRECTORIES.some((name) => path.startsWith(`${name}/`)));
     return {
       files: entries
         .filter(({ type, path }) => type === 'blob' && path.endsWith('.json'))
@@ -151,7 +152,7 @@ export class GitHubStore implements RemoteStore {
       if (!tree || tree.truncated) throw new RemoteError('unexpected');
       for (const entry of tree.entries) {
         const path = `${prefix}${entry.path}`;
-        if (prefix === '' && path !== SESSIONS_DIRECTORY) continue;
+        if (prefix === '' && !DIRECTORIES.includes(path)) continue;
         if (entry.type === 'tree') await visit(entry.sha, `${path}/`);
         else files.push({ ...entry, path });
       }

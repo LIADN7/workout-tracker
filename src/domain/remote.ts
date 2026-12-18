@@ -1,6 +1,6 @@
 // Interface between synchronization and the remote repository. Implementations: `src/data/remote`.
 
-/** A workout file as it appears in a listing. `sha` identifies its exact content. */
+/** A workout or program revision file as it appears in a listing. `sha` identifies its content. */
 export type RemoteFile = { path: string; sha: string };
 
 export type RemoteListing = {
@@ -56,7 +56,7 @@ export class RemoteError extends Error {
 export interface RemoteStore {
   /** Verifies that the token can read the expected private repository. */
   check(signal: AbortSignal): Promise<void>;
-  /** Every file below `sessions/`, or `null` if nothing changed since `etag`. */
+  /** Every file below `sessions/` and `programs/`, or `null` if nothing changed since `etag`. */
   list(etag: string | null, signal: AbortSignal): Promise<RemoteListing | null>;
   /** Content of a listed file. Throws `DecodeError` if it cannot be read as UTF-8 text. */
   read(file: RemoteFile, signal: AbortSignal): Promise<string>;

@@ -14,6 +14,8 @@ const state = (change: Partial<SyncState> = {}): SyncState => ({
   outbox: new Map(),
   confirmed: new Set(),
   unusableFiles: [],
+  programsWaiting: 0,
+  programsNeedingAttention: 0,
   ...change,
 });
 

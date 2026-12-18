@@ -108,6 +108,7 @@ describe('restore', () => {
       added: [],
       identical: 1,
       conflicts: 0,
+      programs: { added: 0, identical: 0, conflicts: 0, unlinked: 0 },
     });
     expect(device.services.history.sessions).toEqual([one]);
   });

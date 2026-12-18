@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon.tsx';
 import { navigate, routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import { useObservable, useServices } from '../shared/services.ts';
+import { programSync } from '../shared/syncText.ts';
 import { NameDialog } from './NameDialog.tsx';
 import { describeProgram } from './programText.ts';
 
@@ -203,7 +204,12 @@ function ProgramCard(props: {
 }
 
 function PersonalCard({ item, active }: { item: PersonalProgram; active: boolean }) {
+  const { sync } = useServices();
+  const syncState = useObservable(sync.state);
   const tags = [
+    ...(syncState.loaded && (item.conflict || item.lineage.tailIssue)
+      ? [programSync(item, syncState).label]
+      : []),
     ...(active ? ['פעילה'] : []),
     ...(item.head.archived ? ['בארכיון'] : []),
     ...(item.unknownExercises.length > 0 ? ['דורשת גרסה חדשה'] : []),
