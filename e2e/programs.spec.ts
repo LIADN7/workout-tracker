@@ -13,7 +13,10 @@ test('programs: browse the templates, copy AB, activate it and train from it', a
   await expectGoodScreen(page, 'program library');
 
   await templates.getByRole('link', { name: /^אימון AB(?!C)/ }).click();
-  await expect(page.locator('.pill', { hasText: /^תבנית מובנית$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^אימון AB(?!C)/ })).toBeVisible();
+  await expect(
+    page.locator('.program-details__kind .pill', { hasText: /^תבנית מובנית$/ }),
+  ).toBeVisible();
   await expect(page.getByRole('link', { name: 'עריכת תוכנית' })).toBeVisible();
   await expectGoodScreen(page, 'template details');
 
