@@ -129,13 +129,18 @@ describe('listing', () => {
     await store.check(signal());
   });
 
-  it('returns only JSON files below sessions/', async () => {
+  it('returns only JSON files below sessions/ and programs/', async () => {
     gitHub.files.set('README.md', '# data');
     gitHub.files.set('other/2026/a.json', '{}');
     gitHub.files.set('sessions/2026/03/notes.txt', 'x');
+    gitHub.files.set('programs/p-0123456789ab/notes.txt', 'x');
+    gitHub.files.set('programs/p-0123456789ab/000001.json', '{}');
     gitHub.files.set(PATH, '{}');
     const listing = await store.list(null, signal());
-    expect(listing?.files.map((file) => file.path)).toEqual([PATH]);
+    expect(listing?.files.map((file) => file.path).sort()).toEqual([
+      'programs/p-0123456789ab/000001.json',
+      PATH,
+    ]);
   });
 
   it('is empty for a repository without commits', async () => {
@@ -161,7 +166,16 @@ describe('listing', () => {
         expected.push(path);
       }
     }
+    // Program revisions are two levels down as well and must not be left out by the walk.
+    for (const id of ['p-aaaaaaaaaaaa', 'p-bbbbbbbbbbbb']) {
+      for (const number of ['000001', '000002']) {
+        const path = `programs/${id}/${number}.json`;
+        gitHub.files.set(path, `{"${id}":"${number}"}`);
+        expected.push(path);
+      }
+    }
     gitHub.files.set('README.md', '# data');
+    gitHub.files.set('other/deep/a.json', '{}');
     gitHub.treeLimit = 10;
     const listing = await store.list(null, signal());
     expect(listing?.files.map((file) => file.path).sort()).toEqual(expected.sort());

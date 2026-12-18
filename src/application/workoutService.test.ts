@@ -4,6 +4,7 @@ import { StaleDraftError } from '../domain/ports.ts';
 import { LocalDatabase } from '../data/local/database.ts';
 import { holdWrites } from '../test/heldWrites.ts';
 import { createTestServices } from '../test/services.ts';
+import { ABC_ACTIVE } from '../test/workouts.ts';
 
 async function ready(options: Parameters<typeof createTestServices>[0] = {}) {
   const context = createTestServices(options);
@@ -29,7 +30,7 @@ describe('WorkoutService', () => {
   it('resumes the same workout with all changes after a reload', async () => {
     const page = await ready();
     const { workout } = page.services;
-    await workout.start('a');
+    await workout.start(ABC_ACTIVE, 'a');
     const { id } = activeWorkout(page);
     workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
     workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-2'));
@@ -40,24 +41,24 @@ describe('WorkoutService', () => {
 
   it('keeps the running workout when another one is started', async () => {
     const page = await ready();
-    await page.services.workout.start('a');
+    await page.services.workout.start(ABC_ACTIVE, 'a');
     const { id } = activeWorkout(page);
-    await page.services.workout.start('b');
+    await page.services.workout.start(ABC_ACTIVE, 'b');
     expect(activeWorkout(page).id).toBe(id);
   });
 
   it('shows the stored workout when another tab started one first', async () => {
     const first = await ready();
     const second = await ready({ databaseName: first.databaseName });
-    await first.services.workout.start('a');
-    await second.services.workout.start('b');
+    await first.services.workout.start(ABC_ACTIVE, 'a');
+    await second.services.workout.start(ABC_ACTIVE, 'b');
     expect(activeWorkout(second)).toEqual(activeWorkout(first));
   });
 
   it('creates exactly one session when finishing is triggered repeatedly', async () => {
     const page = await ready();
     const { workout, history } = page.services;
-    await workout.start('a');
+    await workout.start(ABC_ACTIVE, 'a');
     const [first, second] = await Promise.all([workout.finish(), workout.finish()]);
     expect(second).toEqual(first);
     await expect(workout.finish()).rejects.toThrow();
@@ -70,7 +71,7 @@ describe('WorkoutService', () => {
   it('includes changes made immediately before finishing', async () => {
     const page = await ready();
     const { workout } = page.services;
-    await workout.start('a');
+    await workout.start(ABC_ACTIVE, 'a');
     workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
     const session = await workout.finish();
     expect(session.groups[0]?.exercises[0]?.sets[0]?.completed).toBe(true);
@@ -78,7 +79,7 @@ describe('WorkoutService', () => {
 
   it('does not create a second record when two tabs finish the same workout', async () => {
     const first = await ready();
-    await first.services.workout.start('a');
+    await first.services.workout.start(ABC_ACTIVE, 'a');
     const second = await ready({ databaseName: first.databaseName });
     first.clock.now += 60_000;
     second.clock.now += 120_000;
@@ -90,7 +91,7 @@ describe('WorkoutService', () => {
 
   it('never finishes from a window that has not seen the latest sets', async () => {
     const first = await ready();
-    await first.services.workout.start('a');
+    await first.services.workout.start(ABC_ACTIVE, 'a');
     const second = await ready({ databaseName: first.databaseName });
     second.services.workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
     await expectStored(first.databaseName, 1);
@@ -105,10 +106,10 @@ describe('WorkoutService', () => {
 
   it('never discards a workout that another window started meanwhile', async () => {
     const first = await ready();
-    await first.services.workout.start('a');
+    await first.services.workout.start(ABC_ACTIVE, 'a');
     const second = await ready({ databaseName: first.databaseName });
     await second.services.workout.finish();
-    await second.services.workout.start('b');
+    await second.services.workout.start(ABC_ACTIVE, 'b');
 
     await expect(first.services.workout.discard()).rejects.toThrow(StaleDraftError);
     expect(activeWorkout(first)).toEqual(activeWorkout(second));
@@ -118,7 +119,7 @@ describe('WorkoutService', () => {
   it('keeps a set that is tapped while the app is still re-reading the stored workout', async () => {
     const page = await ready();
     const { workout } = page.services;
-    await workout.start('a');
+    await workout.start(ABC_ACTIVE, 'a');
 
     const refreshing = workout.refresh();
     workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
@@ -130,13 +131,13 @@ describe('WorkoutService', () => {
   it('keeps a workout that is started while the app is still re-reading storage', async () => {
     const page = await ready();
     const { workout } = page.services;
-    await Promise.all([workout.refresh(), workout.start('a')]);
+    await Promise.all([workout.refresh(), workout.start(ABC_ACTIVE, 'a')]);
     expect(activeWorkout(page).day.id).toBe('a');
   });
 
   it('shows changes from another window when the app is opened again', async () => {
     const first = await ready();
-    await first.services.workout.start('a');
+    await first.services.workout.start(ABC_ACTIVE, 'a');
     const second = await ready({ databaseName: first.databaseName });
     second.services.workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
     await expectStored(first.databaseName, 1);
@@ -147,7 +148,7 @@ describe('WorkoutService', () => {
   it('keeps showing the workout when re-reading it fails once', async () => {
     const database = new LocalDatabase('test-failing-refresh');
     const page = await ready({ database });
-    await page.services.workout.start('a');
+    await page.services.workout.start(ABC_ACTIVE, 'a');
     const before = activeWorkout(page);
     vi.spyOn(database, 'transaction').mockRejectedValueOnce(new Error('busy'));
     await page.services.workout.refresh();
@@ -156,7 +157,7 @@ describe('WorkoutService', () => {
 
   it('shows the complete history after finishing although it could not be read before', async () => {
     const first = await ready();
-    await first.services.workout.start('a');
+    await first.services.workout.start(ABC_ACTIVE, 'a');
     await first.services.workout.finish();
 
     const database = new LocalDatabase(first.databaseName);
@@ -167,14 +168,14 @@ describe('WorkoutService', () => {
     failure.mockRestore();
 
     await services.workout.load();
-    await services.workout.start('b');
+    await services.workout.start(ABC_ACTIVE, 'b');
     await services.workout.finish();
     await vi.waitFor(() => expect(services.history.sessions).toHaveLength(2));
   });
 
   it('adopts the stored state instead of overwriting changes from another tab', async () => {
     const first = await ready();
-    await first.services.workout.start('a');
+    await first.services.workout.start(ABC_ACTIVE, 'a');
     const second = await ready({ databaseName: first.databaseName });
     first.services.workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
     await expectStored(first.databaseName, 1);
@@ -186,7 +187,7 @@ describe('WorkoutService', () => {
   it('suggests the last recorded weight without recording it', async () => {
     const page = await ready();
     const { workout } = page.services;
-    await workout.start('a');
+    await workout.start(ABC_ACTIVE, 'a');
     workout.update((current) =>
       toggleSet(
         setExerciseWeight(current, 'machine-chest-press', { kind: 'external', kg: 42.5 }),
@@ -197,7 +198,7 @@ describe('WorkoutService', () => {
     await workout.finish();
 
     page.clock.now += 86_400_000;
-    await workout.start('a');
+    await workout.start(ABC_ACTIVE, 'a');
     const exercise = activeWorkout(page).groups[0]?.exercises[0];
     expect(exercise?.weight).toBeNull();
     expect(exercise && workingWeight(exercise)).toEqual({
@@ -208,7 +209,7 @@ describe('WorkoutService', () => {
 
   it('leaves no trace of a discarded workout', async () => {
     const page = await ready();
-    await page.services.workout.start('a');
+    await page.services.workout.start(ABC_ACTIVE, 'a');
     page.services.workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
     await page.services.workout.discard();
 
@@ -221,7 +222,7 @@ describe('WorkoutService', () => {
     const database = new LocalDatabase('test-failing-save');
     const page = await ready({ database });
     const { workout } = page.services;
-    await workout.start('a');
+    await workout.start(ABC_ACTIVE, 'a');
 
     const failure = vi.spyOn(database, 'transaction').mockRejectedValueOnce(new Error('full'));
     workout.update((current) => toggleSet(current, 'machine-chest-press', 'set-1'));
@@ -237,7 +238,7 @@ describe('WorkoutService', () => {
     const database = new LocalDatabase('test-failing-finish');
     const page = await ready({ database });
     const { workout } = page.services;
-    await workout.start('a');
+    await workout.start(ABC_ACTIVE, 'a');
     vi.spyOn(database, 'transaction').mockRejectedValueOnce(new Error('full'));
 
     await expect(workout.finish()).rejects.toThrow('full');
@@ -258,7 +259,7 @@ describe('WorkoutService', () => {
       const databaseName = `test-slow-${crypto.randomUUID()}`;
       const database = new LocalDatabase(databaseName);
       const page = await ready({ database });
-      await page.services.workout.start('a');
+      await page.services.workout.start(ABC_ACTIVE, 'a');
       return { ...page, database, databaseName, held: holdWrites(database) };
     };
     const savedSets = async (databaseName: string) => {

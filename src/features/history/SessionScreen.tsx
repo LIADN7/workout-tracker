@@ -8,6 +8,7 @@ import {
 import { routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
 import {
+  accentOf,
   formatDate,
   formatDuration,
   formatPrescription,
@@ -47,7 +48,7 @@ export function SessionScreen({ sessionId }: { sessionId: string }) {
 
 function SessionView({ session }: { session: WorkoutSession }) {
   return (
-    <div className="session" data-day={session.day.id}>
+    <div className="session" data-day={accentOf(session.day.label)}>
       <section className="card session__summary" aria-labelledby="session-title">
         <span className="day-badge" aria-hidden="true">
           {session.day.label}

@@ -50,8 +50,9 @@ Behaviour:
   something. Install precaches all files (bypassing the HTTP cache); activation deletes older
   `workout-tracker-shell-*` caches and nothing else, so other projects on `liadn7.github.io` are not
   affected.
-- **Separate illustration cache:** `workout-tracker-media-<hash>` covers `exercises/` (38 files, about
-  0.6 MB). It is filled in the background after every page load with whatever is missing, so a slow or
+- **Separate illustration cache:** `workout-tracker-media-<hash>` covers `exercises/` (104 files, about
+  1.5 MB since Batch 6; the first deployment of Batch 6 therefore downloads the images once more, in the
+  background, because the cache name follows the content). It is filled in the background after every page load with whatever is missing, so a slow or
   failed download never blocks the app, and ordinary deployments do not download the images again.
 - **Navigations are network-first** (revalidating, ignoring the 10-minute GitHub Pages HTTP cache),
   falling back to the cached `index.html` when offline. A new deployment is therefore picked up on
@@ -139,6 +140,33 @@ but it cannot be added as is:
 The Claude desktop app's built-in browser pane refuses every service worker registration on the
 live site, including for a non-existent script, while Playwright's browsers register it. This is a
 limitation of that pane, not of the site.
+
+## Update safety of Batch 6
+
+- **Service worker:** unchanged apart from the larger media list. The new media cache is filled in the
+  background; until then an image that is not cached shows its text placeholder offline. The shell
+  cache and the cleanup rule (only `workout-tracker-shell-*` and `workout-tracker-media-*`, so other
+  projects on the origin are untouched) are unchanged. GitHub API requests carry an `Authorization`
+  header and are never intercepted or cached (tested in `e2e/offline.spec.ts`).
+- **Data:** IndexedDB moves to version 3 on the first start of the new code. The upgrade is additive
+  and was simulated with browser data written the way the released app writes it
+  (`e2e/upgrade.spec.ts`, `indexedDbProgramStore.test.ts`): completed workouts, the upload queue, the
+  known repository files, the active workout (still running, with its rest advice) and settings
+  survive. This was not tried on a physical phone or on the live site, where the first real upgrade
+  will happen.
+- **Old tabs:** an open tab of the previous version closes its connection when the new version
+  upgrades the database and shows an error until reloaded.
+- **Rolling back** is possible for the files but the previous version cannot open the version 3
+  database: see [data-format.md](data-format.md#upgrading-the-database-version-2-to-3).
+
+## Checklist after merging Batch 6
+
+1. `CI`, then `Deploy`, succeed on the merge commit.
+2. Open the live site once online: the **תוכניות** tab exists, the home screen shows **אימון ABC** as the
+   active program and the history and any active workout are as before.
+3. Reload offline: the app and the images that were cached still work (the new images appear after the
+   background download).
+4. The [programs checklist](synchronization.md#programs-batch-6-a-checklist-for-after-the-merge).
 
 ## Checklist after merging Batch 5
 

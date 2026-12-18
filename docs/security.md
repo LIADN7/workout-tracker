@@ -47,8 +47,11 @@ each needs the owner's decision.
 - Workouts stay in the browser and, if connected, in the private repository. There is no analytics or
   any other service.
 - Local data is not encrypted. Anyone with access to the unlocked device and browser can read it.
-- A backup file ([backup-and-recovery.md](backup-and-recovery.md)) contains the workouts in plain
-  JSON and nothing else: no token, settings or bookkeeping. It is created locally and sent nowhere.
+- Personal programs are stored like workouts: in the browser and, if connected, as create-only
+  files in the same private repository, with the same token and the same rules. Nothing about
+  authentication changed in Batch 6, and the token is still never stored.
+- A backup file ([backup-and-recovery.md](backup-and-recovery.md)) contains the workouts and program
+  revisions in plain JSON and nothing else: no token, settings, drafts or bookkeeping. It is created locally and sent nowhere.
   Restoring validates every record and never replaces or deletes one.
 
 ## Browser and deployment security

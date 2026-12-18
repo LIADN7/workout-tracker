@@ -3,10 +3,12 @@ import type { ExerciseCatalog } from '../domain/exercise.ts';
 import { createId } from '../domain/identity.ts';
 import { lastWeights } from '../domain/performance.ts';
 import { StaleDraftError, UnreadableDraftError, type WorkoutStore } from '../domain/ports.ts';
-import { findDay, type WorkoutProgram } from '../domain/program.ts';
+import { findDay } from '../domain/program.ts';
 import type { ActiveWorkout, WorkoutSession } from '../domain/session.ts';
+import { planOf, type WorkoutPlan } from '../domain/workoutPlan.ts';
 import type { HistoryService } from './historyService.ts';
 import { Observable } from './observable.ts';
+import type { ActiveProgram } from './programService.ts';
 
 /**
  * Whether the workout on screen is stored on this device. `saved` is set only after the storage
@@ -21,13 +23,23 @@ export type WorkoutState =
   | { status: 'none' }
   /** A stored draft exists but cannot be read by this version of the app. */
   | { status: 'unreadable' }
-  | { status: 'active'; workout: ActiveWorkout; save: SaveStatus };
+  | {
+      status: 'active';
+      workout: ActiveWorkout;
+      /**
+       * What the workout needs from its program, copied when it started. The running workout never
+       * looks at the current program, which may be edited or switched at any time.
+       */
+      plan: WorkoutPlan | null;
+      save: SaveStatus;
+    };
 
 type Dependencies = {
   store: WorkoutStore;
   history: HistoryService;
-  program: WorkoutProgram;
   catalog: ExerciseCatalog;
+  /** Recognises the plan of a draft stored before plans existed, if its program is known. */
+  legacyPlan: (workout: ActiveWorkout) => WorkoutPlan | null;
   now: () => number;
   timeZone: () => string;
   /** Asks the browser to keep local data once there is something worth keeping. */
@@ -68,10 +80,14 @@ export class WorkoutService {
     this.#adopt(stored);
   }
 
-  /** Starts a workout. An existing one is never replaced; it is shown instead. */
-  async start(dayId: string): Promise<void> {
+  /**
+   * Starts a workout of the given day of the program the user is looking at. An existing workout
+   * is never replaced; it is shown instead.
+   */
+  async start(selection: ActiveProgram, dayId: string): Promise<void> {
     if (this.state.get().status !== 'none') return;
-    const { store, history, program, catalog, now, timeZone } = this.deps;
+    const { store, history, catalog, now, timeZone } = this.deps;
+    const { program } = selection;
     const day = findDay(program, dayId);
     if (!day) throw new Error(`Unknown workout day "${dayId}".`);
     const workout = startWorkout({
@@ -84,10 +100,10 @@ export class WorkoutService {
       suggestedWeights: lastWeights(history.sessions),
     });
     try {
-      const draft = await store.createDraft(workout);
+      const draft = await store.createDraft(workout, planOf(day, selection.revisionId));
       this.#revision = draft.revision;
       this.#saved = draft.workout;
-      this.state.set({ status: 'active', workout: draft.workout, save: 'saved' });
+      this.state.set({ status: 'active', workout: draft.workout, plan: draft.plan, save: 'saved' });
       this.deps.protectStorage();
     } catch (error) {
       if (!(error instanceof StaleDraftError)) throw error;
@@ -201,7 +217,8 @@ export class WorkoutService {
       const draft = await this.deps.store.loadDraft();
       if (!draft) return { state: { status: 'none' }, revision: 0 };
       const { workout, revision } = draft;
-      return { state: { status: 'active', workout, save: 'saved' }, revision };
+      const plan = draft.plan ?? this.deps.legacyPlan(workout);
+      return { state: { status: 'active', workout, plan, save: 'saved' }, revision };
     } catch (error) {
       const status = error instanceof UnreadableDraftError ? 'unreadable' : 'unavailable';
       return { state: { status }, revision: 0 };

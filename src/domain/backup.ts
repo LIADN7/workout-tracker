@@ -1,5 +1,11 @@
 import { DecodeError, isRecord } from './decode.ts';
 import {
+  decodeProgramRevision,
+  PROGRAM_REVISION_SCHEMA_VERSION,
+  UnsupportedProgramVersionError,
+  type ProgramRevision,
+} from './programRevision.ts';
+import {
   decodeSession,
   newestFirst,
   SESSION_SCHEMA_VERSION,
@@ -8,19 +14,22 @@ import {
 } from './session.ts';
 
 /**
- * Manual backup file of the completed workouts on one device. It is a plain JSON file that the
- * user downloads and keeps; nothing is sent anywhere. It never contains credentials, settings,
- * the active (unfinished) workout or synchronization bookkeeping, only workouts and counts.
+ * Manual backup file of the completed workouts and the personal programs on one device. It is a
+ * plain JSON file that the user downloads and keeps; nothing is sent anywhere. It never contains
+ * credentials, settings, the active (unfinished) workout, editor drafts, the choice of the active
+ * program or synchronization bookkeeping, only workouts, program revisions and counts.
+ *
+ * Version 1 held workouts only and is still read. Version 2 adds `programs`.
  */
 export const BACKUP_FORMAT = 'workout-tracker-backup';
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 /** Larger files are refused before they are read; a year of workouts is well below 1 MB. */
 export const MAX_BACKUP_BYTES = 20 * 1024 * 1024;
 
 const CONTENTS =
-  'Completed workouts stored on this device, including workouts that are not synchronized yet. ' +
-  'No access token, no settings and no unfinished workout.';
+  'Completed workouts and personal program revisions stored on this device, including those that ' +
+  'are not synchronized yet. No access token, no settings, no unfinished workout and no draft.';
 
 export type BackupFile = {
   format: typeof BACKUP_FORMAT;
@@ -29,10 +38,22 @@ export type BackupFile = {
   createdAt: string;
   contents: string;
   sessionSchemaVersion: number;
-  counts: { sessions: number; notSynchronized: number };
+  programRevisionSchemaVersion: number;
+  counts: {
+    sessions: number;
+    notSynchronized: number;
+    /** Programs and revisions in the file, and revisions not confirmed in the repository. */
+    programs: number;
+    programRevisions: number;
+    programRevisionsNotSynchronized: number;
+  };
   /** Ids of the workouts that were not confirmed in the repository when the file was made. */
   notSynchronized: string[];
   sessions: WorkoutSession[];
+  /** Ids of the program revisions that were not confirmed in the repository. */
+  programRevisionsNotSynchronized: string[];
+  /** Every revision of every personal program, oldest first, so that each history is complete. */
+  programs: ProgramRevision[];
 };
 
 /** The file is not a backup of this app, or is damaged as a whole. */
@@ -46,6 +67,9 @@ export class BackupFormatError extends Error {
 export function createBackup(input: {
   sessions: readonly WorkoutSession[];
   notSynchronized: ReadonlySet<string>;
+  /** Revisions to keep. Revisions that were set aside after a conflict are not part of it. */
+  programs?: readonly ProgramRevision[];
+  programsNotSynchronized?: ReadonlySet<string>;
   createdAt: string;
 }): string {
   // Decoding again guarantees canonical, valid content and drops anything unexpected.
@@ -53,15 +77,30 @@ export function createBackup(input: {
   const notSynchronized = sessions
     .map((session) => session.id)
     .filter((id) => input.notSynchronized.has(id));
+  const programs = (input.programs ?? [])
+    .map((revision) => decodeProgramRevision(revision))
+    .sort((a, b) => a.programId.localeCompare(b.programId) || a.revision - b.revision);
+  const programsNotSynchronized = programs
+    .map((revision) => revision.revisionId)
+    .filter((id) => input.programsNotSynchronized?.has(id));
   const file: BackupFile = {
     format: BACKUP_FORMAT,
     backupVersion: BACKUP_VERSION,
     createdAt: input.createdAt,
     contents: CONTENTS,
     sessionSchemaVersion: SESSION_SCHEMA_VERSION,
-    counts: { sessions: sessions.length, notSynchronized: notSynchronized.length },
+    programRevisionSchemaVersion: PROGRAM_REVISION_SCHEMA_VERSION,
+    counts: {
+      sessions: sessions.length,
+      notSynchronized: notSynchronized.length,
+      programs: new Set(programs.map((revision) => revision.programId)).size,
+      programRevisions: programs.length,
+      programRevisionsNotSynchronized: programsNotSynchronized.length,
+    },
     notSynchronized,
     sessions,
+    programRevisionsNotSynchronized: programsNotSynchronized,
+    programs,
   };
   return `${JSON.stringify(file, null, 2)}\n`;
 }
@@ -77,6 +116,10 @@ export type ParsedBackup = {
   invalid: number;
   /** Workouts written by a newer version of the app. */
   unsupported: number;
+  /** Program revisions in file order; the same id may occur more than once in a damaged file. */
+  revisions: ProgramRevision[];
+  invalidRevisions: number;
+  unsupportedRevisions: number;
 };
 
 /**
@@ -106,7 +149,22 @@ export function parseBackup(text: string): ParsedBackup {
     sessions: [],
     invalid: 0,
     unsupported: 0,
+    revisions: [],
+    invalidRevisions: 0,
+    unsupportedRevisions: 0,
   };
+  // Version 1 has no programs. In version 2 the list is part of the envelope.
+  const revisionEntries = version >= 2 ? value['programs'] : [];
+  if (!Array.isArray(revisionEntries)) throw new BackupFormatError('not-a-backup');
+  for (const entry of revisionEntries) {
+    try {
+      result.revisions.push(decodeProgramRevision(entry));
+    } catch (error) {
+      if (error instanceof UnsupportedProgramVersionError) result.unsupportedRevisions += 1;
+      else if (error instanceof DecodeError) result.invalidRevisions += 1;
+      else throw error;
+    }
+  }
   for (const entry of entries) {
     try {
       result.sessions.push(decodeSession(entry));

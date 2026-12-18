@@ -1,21 +1,34 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import type { RestorePreview } from '../../application/backupService.ts';
+import type { BackupRestoreOutcome, RestorePreview } from '../../application/backupService.ts';
 import { BackupFormatError, MAX_BACKUP_BYTES } from '../../domain/backup.ts';
-import type { RestoreOutcome } from '../../domain/ports.ts';
 import { downloadTextFile } from '../../platform/download.ts';
 import { useObservable, useServices } from '../shared/services.ts';
 
 type ExportState =
   | { status: 'idle' | 'working' | 'failed' }
-  | { status: 'done'; sessions: number; notSynchronized: number; unreadable: number };
+  | {
+      status: 'done';
+      sessions: number;
+      notSynchronized: number;
+      unreadable: number;
+      programs: number;
+      programRevisions: number;
+      programRevisionsNotSynchronized: number;
+    };
 
 type RestoreState =
   | { status: 'idle' | 'reading' | 'restoring' }
   | { status: 'preview'; preview: RestorePreview }
-  | { status: 'done'; outcome: RestoreOutcome }
+  | { status: 'done'; outcome: BackupRestoreOutcome }
   | { status: 'error'; message: string };
 
 const workouts = (count: number): string => (count === 1 ? 'אימון אחד' : `${count} אימונים`);
+const revisions = (count: number): string =>
+  count === 1 ? 'גרסה אחת של תוכנית' : `${count} גרסאות של תוכניות`;
+
+/** Agreement for a count of program revisions: `one` follows "גרסה אחת", `many` follows the number. */
+const agreeRevisions = (count: number, one: string, many: string): string =>
+  `${revisions(count)} ${count === 1 ? one : many}`;
 
 /** Hebrew agreement: `one` describes a single workout, `many` several. */
 const agree = (count: number, one: string, many: string): string =>
@@ -27,14 +40,19 @@ const FORMAT_PROBLEM: Record<BackupFormatError['reason'], string> = {
   'newer-version': 'הגיבוי נוצר בגרסה חדשה יותר של האפליקציה. רענן את הדף ונסה שוב.',
 };
 
-/** Manual backup to a JSON file and a restore that only ever adds missing workouts. */
+/** Manual backup to a JSON file and a restore that only ever adds what is missing. */
 export function BackupSettings() {
-  const { backup, history } = useServices();
+  const { backup, history, programs } = useServices();
   const historyState = useObservable(history.state);
+  const programsState = useObservable(programs.state);
   const input = useRef<HTMLInputElement>(null);
   const [exportState, setExportState] = useState<ExportState>({ status: 'idle' });
   const [restore, setRestore] = useState<RestoreState>({ status: 'idle' });
-  const empty = historyState.status === 'ready' && historyState.sessions.length === 0;
+  const empty =
+    historyState.status === 'ready' &&
+    historyState.sessions.length === 0 &&
+    programsState.status === 'ready' &&
+    programsState.personal.length === 0;
 
   const exportFile = async () => {
     setExportState({ status: 'working' });
@@ -83,9 +101,9 @@ export function BackupSettings() {
     <section className="card sync backup" aria-labelledby="backup-title">
       <h2 id="backup-title">גיבוי ושחזור</h2>
       <p>
-        קובץ גיבוי מכיל את כל האימונים שהושלמו ונשמרו במכשיר הזה, גם כאלה שעוד לא סונכרנו. הוא לא
-        כולל את אסימון הגישה, הגדרות או אימון שעדיין פעיל. שמור אותו במקום בטוח: מי שמחזיק בקובץ
-        יכול לקרוא את האימונים.
+        קובץ גיבוי מכיל את כל האימונים שהושלמו ואת התוכניות האישיות שנשמרו במכשיר הזה, גם כאלה שעוד
+        לא סונכרנו. הוא לא כולל את אסימון הגישה, הגדרות, אימון שעדיין פעיל או עריכה שלא נשמרה. שמור
+        אותו במקום בטוח: מי שמחזיק בקובץ יכול לקרוא את האימונים.
       </p>
       <div className="sync__actions">
         <button
@@ -112,7 +130,7 @@ export function BackupSettings() {
           onChange={(event) => void chooseFile(event)}
         />
       </div>
-      {empty && <p className="sync__hint">עוד אין אימונים לגבות.</p>}
+      {empty && <p className="sync__hint">עוד אין אימונים או תוכניות לגבות.</p>}
       <ExportResult state={exportState} />
       <RestoreResult
         state={restore}
@@ -134,7 +152,12 @@ function ExportResult({ state }: { state: ExportState }) {
   if (state.status !== 'done') return null;
   return (
     <p className="notice" role="status">
-      נוצר קובץ גיבוי עם {workouts(state.sessions)}.
+      נוצר קובץ גיבוי עם {workouts(state.sessions)}
+      {state.programs > 0 &&
+        ` ו־${state.programs === 1 ? 'תוכנית אישית אחת' : `${state.programs} תוכניות אישיות`} (${revisions(state.programRevisions)})`}
+      .
+      {state.programRevisionsNotSynchronized > 0 &&
+        ` ${agreeRevisions(state.programRevisionsNotSynchronized, 'עוד לא סונכרנה', 'עוד לא סונכרנו')}.`}
       {state.notSynchronized > 0 &&
         (state.notSynchronized === state.sessions
           ? ` ${state.sessions === 1 ? 'הוא עוד לא סונכרן' : 'אף אחד מהם עוד לא סונכרן'}.`
@@ -170,14 +193,20 @@ function RestoreResult(props: {
         </p>
       );
     case 'done': {
-      const { added, conflicts } = state.outcome;
+      const { added, conflicts, programs } = state.outcome;
+      const nothing = added.length === 0 && programs.added === 0;
       return (
         <p className="notice" role="status">
-          {added.length === 0 && 'לא נוספו אימונים.'}
-          {added.length === 1 && 'שוחזר אימון אחד. הוא יסונכרן כשתהיה מחובר ל־GitHub.'}
-          {added.length > 1 && `שוחזרו ${added.length} אימונים. הם יסונכרנו כשתהיה מחובר ל־GitHub.`}
+          {nothing && 'לא נוסף דבר.'}
+          {added.length === 1 && 'שוחזר אימון אחד. '}
+          {added.length > 1 && `שוחזרו ${added.length} אימונים. `}
+          {programs.added === 1 && 'שוחזרה גרסה אחת של תוכנית. '}
+          {programs.added > 1 && `שוחזרו ${programs.added} גרסאות של תוכניות. `}
+          {!nothing && 'הם יסונכרנו כשתהיה מחובר ל־GitHub.'}
           {conflicts > 0 &&
             ` ${agree(conflicts, 'עם תוכן שונה נשאר כמו שהוא.', 'עם תוכן שונה נשארו כמו שהם.')}`}
+          {programs.conflicts + programs.unlinked > 0 &&
+            ` ${agreeRevisions(programs.conflicts + programs.unlinked, 'לא נוספה כי היא מתנגשת עם גרסה קיימת במכשיר או שההיסטוריה שלה חסרה', 'לא נוספו כי הן מתנגשות עם גרסה קיימת במכשיר או שההיסטוריה שלהן חסרה')}.`}
         </p>
       );
     }
@@ -213,28 +242,59 @@ function RestorePreviewNotice(props: {
         'מגרסה חדשה יותר של האפליקציה: לא ייטען',
         'מגרסה חדשה יותר של האפליקציה: לא ייטענו',
       ),
+    preview.programs.added > 0 &&
+      agreeRevisions(preview.programs.added, 'חדשה: תתווסף למכשיר', 'חדשות: יתווספו למכשיר'),
+    preview.programs.identical > 0 &&
+      agreeRevisions(preview.programs.identical, 'כבר נמצאת במכשיר', 'כבר נמצאות במכשיר'),
+    preview.programs.conflicts > 0 &&
+      agreeRevisions(
+        preview.programs.conflicts,
+        'מתנגשת עם גרסה אחרת שכבר קיימת במכשיר: הגרסה שבמכשיר נשארת',
+        'מתנגשות עם גרסה אחרת שכבר קיימת במכשיר: הגרסה שבמכשיר נשארת',
+      ),
+    preview.programs.unlinked > 0 &&
+      agreeRevisions(
+        preview.programs.unlinked,
+        'בלי ההיסטוריה שלה: לא תיטען',
+        'בלי ההיסטוריה שלהן: לא ייטענו',
+      ),
+    preview.invalidRevisions + preview.unsupportedRevisions > 0 &&
+      agreeRevisions(
+        preview.invalidRevisions + preview.unsupportedRevisions,
+        'לא תקינה או מגרסה חדשה יותר: לא תיטען',
+        'לא תקינות או מגרסה חדשה יותר: לא ייטענו',
+      ),
   ].filter((line) => line !== false);
+  const addable = preview.added + preview.programs.added;
   return (
     <div className="notice" role="status">
       <p>
         <strong>מה בקובץ:</strong>
       </p>
       <ul className="backup__summary">
-        {lines.length > 0 ? lines.map((line) => <li key={line}>{line}</li>) : <li>אין אימונים</li>}
+        {lines.length > 0 ? (
+          lines.map((line) => <li key={line}>{line}</li>)
+        ) : (
+          <li>אין אימונים או תוכניות</li>
+        )}
       </ul>
-      <p>שום אימון קיים לא יוחלף או יימחק.</p>
+      <p>שום אימון או תוכנית קיימים לא יוחלפו או יימחקו, וגרסאות מגובות לא ייחשבו כמסונכרנות.</p>
       <div className="sync__actions">
-        {preview.added > 0 && (
+        {addable > 0 && (
           <button
             type="button"
             className="button button--primary"
             onClick={() => onConfirm(preview)}
           >
-            שחזר {workouts(preview.added)}
+            {preview.added > 0 && preview.programs.added > 0
+              ? 'שחזר אימונים ותוכניות'
+              : preview.added > 0
+                ? `שחזר ${workouts(preview.added)}`
+                : `שחזר ${revisions(preview.programs.added)}`}
           </button>
         )}
         <button type="button" className="button" onClick={onClose}>
-          {preview.added > 0 ? 'ביטול' : 'סגירה'}
+          {addable > 0 ? 'ביטול' : 'סגירה'}
         </button>
       </div>
     </div>

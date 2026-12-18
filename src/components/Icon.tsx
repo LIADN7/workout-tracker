@@ -22,6 +22,19 @@ const PATHS = {
   alert: 'M12 4.5l8.5 15h-17zM12 10.5v4M12 17v.2',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4',
   trend: 'M4 17l5-5 3.5 3.5L20 8M15 8h5v5',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  up: 'M6 14.5l6-6 6 6',
+  down: 'M6 9.5l6 6 6-6',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
+  copy: 'M9 9h10v11H9zM15 9V4H5v11h4',
+  archive: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
+  swap: 'M7 8h12l-3-3M17 16H5l3 3',
+  link: 'M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1',
+  unlink: 'M10 14a4 4 0 0 0 5.6 0M14 10a4 4 0 0 0-5.6 0M4 4l16 16',
+  close: 'M6 6l12 12M18 6L6 18',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z',
+  save: 'M5 4h12l2 2v14H5zM8 4v5h7V4M8 20v-6h8v6',
 } as const;
 
 export type IconName = keyof typeof PATHS;

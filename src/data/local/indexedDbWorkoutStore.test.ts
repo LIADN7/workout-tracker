@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { toggleSet } from '../../domain/activeWorkout.ts';
 import { StaleDraftError, UnreadableDraftError } from '../../domain/ports.ts';
 import { uniqueDatabaseName } from '../../test/services.ts';
-import { buildDraft, buildSession, START, testId } from '../../test/workouts.ts';
+import { buildDraft, buildPlan, buildSession, START, testId } from '../../test/workouts.ts';
 import { LocalDatabase, migrations, requestResult, type StoreName } from './database.ts';
 import { IndexedDbPreferenceStore } from './indexedDbPreferenceStore.ts';
 import { IndexedDbSyncStore } from './indexedDbSyncStore.ts';
@@ -34,24 +34,28 @@ describe('draft persistence', () => {
 
   it('recovers the exact draft through a new connection', async () => {
     const store = openStore();
-    await store.createDraft(buildDraft());
+    await store.createDraft(buildDraft(), buildPlan());
     const changed = toggleSet(buildDraft(), 'machine-chest-press', 'set-1');
     expect(await store.saveDraft(changed, 1)).toBe(2);
 
-    expect(await openStore().loadDraft()).toEqual({ workout: changed, revision: 2 });
+    expect(await openStore().loadDraft()).toEqual({
+      workout: changed,
+      revision: 2,
+      plan: buildPlan(),
+    });
   });
 
   it('never replaces an existing draft with a new workout', async () => {
-    await openStore().createDraft(buildDraft());
-    await expect(openStore().createDraft(buildDraft({ id: testId(2) }))).rejects.toThrow(
-      StaleDraftError,
-    );
+    await openStore().createDraft(buildDraft(), buildPlan());
+    await expect(
+      openStore().createDraft(buildDraft({ id: testId(2) }), buildPlan()),
+    ).rejects.toThrow(StaleDraftError);
     expect((await openStore().loadDraft())?.workout.id).toBe(testId(1));
   });
 
   it('rejects a save based on an outdated revision and keeps the newer content', async () => {
     const store = openStore();
-    await store.createDraft(buildDraft());
+    await store.createDraft(buildDraft(), buildPlan());
     const newer = toggleSet(buildDraft(), 'machine-chest-press', 'set-1');
     await store.saveDraft(newer, 1);
 
@@ -64,7 +68,7 @@ describe('draft persistence', () => {
     await putRaw('drafts', { slot: 'active', revision: 4, workout: { id: 'broken' } });
     const store = openStore();
     await expect(store.loadDraft()).rejects.toThrow(UnreadableDraftError);
-    await expect(store.createDraft(buildDraft())).rejects.toThrow(StaleDraftError);
+    await expect(store.createDraft(buildDraft(), buildPlan())).rejects.toThrow(StaleDraftError);
 
     await store.discardDraft(null);
     expect(await store.loadDraft()).toBeNull();
@@ -72,7 +76,7 @@ describe('draft persistence', () => {
 
   it('discards only the workout that the user meant', async () => {
     const store = openStore();
-    await store.createDraft(buildDraft({ id: testId(2) }));
+    await store.createDraft(buildDraft({ id: testId(2) }), buildPlan());
     await expect(store.discardDraft(testId(1))).rejects.toThrow(StaleDraftError);
     await expect(store.discardDraft(null)).rejects.toThrow(StaleDraftError);
     expect((await store.loadDraft())?.workout.id).toBe(testId(2));
@@ -86,7 +90,7 @@ describe('draft persistence', () => {
 describe('completed sessions', () => {
   it('moves the draft to the sessions in one step', async () => {
     const store = openStore();
-    await store.createDraft(buildDraft());
+    await store.createDraft(buildDraft(), buildPlan());
     const session = buildSession({
       slots: { 'machine-chest-press': { kg: 40, reps: [12, 11, 10] } },
     });
@@ -100,7 +104,7 @@ describe('completed sessions', () => {
 
   it('keeps the draft when the session cannot be stored', async () => {
     const store = openStore();
-    await store.createDraft(buildDraft());
+    await store.createDraft(buildDraft(), buildPlan());
     const invalid = { ...buildSession(), completedAt: 'never' };
 
     await expect(store.completeDraft(invalid, 1)).rejects.toThrow();
@@ -111,7 +115,7 @@ describe('completed sessions', () => {
 
   it('returns the first record when the same workout is completed again', async () => {
     const store = openStore();
-    await store.createDraft(buildDraft());
+    await store.createDraft(buildDraft(), buildPlan());
     const first = await store.completeDraft(buildSession({ minutes: 50 }), 1);
 
     expect(await store.completeDraft(buildSession({ minutes: 70 }), 1)).toEqual(first);
@@ -120,7 +124,7 @@ describe('completed sessions', () => {
 
   it('does not complete a workout that was discarded elsewhere', async () => {
     const store = openStore();
-    await store.createDraft(buildDraft());
+    await store.createDraft(buildDraft(), buildPlan());
     await openStore().discardDraft(testId(1));
 
     await expect(store.completeDraft(buildSession(), 1)).rejects.toThrow(StaleDraftError);
@@ -129,7 +133,7 @@ describe('completed sessions', () => {
 
   it('does not complete a workout from outdated content', async () => {
     const store = openStore();
-    await store.createDraft(buildDraft());
+    await store.createDraft(buildDraft(), buildPlan());
     const newer = toggleSet(buildDraft(), 'machine-chest-press', 'set-1');
     await openStore().saveDraft(newer, 1);
 
@@ -178,7 +182,8 @@ describe('schema upgrades', () => {
 
       const upgraded = new IndexedDbWorkoutStore(new LocalDatabase(`${name}-v${version}`));
       expect((await upgraded.listSessions()).sessions).toEqual([session]);
-      expect(await upgraded.loadDraft()).toEqual({ workout: draft, revision: 3 });
+      // A draft of the released app has no plan yet; it is recognised separately.
+      expect(await upgraded.loadDraft()).toEqual({ workout: draft, revision: 3, plan: null });
       // Workouts from before synchronization existed are queued, not taken for synchronized.
       const sync = new IndexedDbSyncStore(new LocalDatabase(`${name}-v${version}`));
       expect((await sync.load()).outbox).toEqual([{ sessionId: session.id, issue: null }]);

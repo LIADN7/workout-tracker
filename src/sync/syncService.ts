@@ -10,6 +10,16 @@ import {
   UnsupportedVersionError,
   type WorkoutSession,
 } from '../domain/session.ts';
+import { conflictedWork, resolveLineage } from '../domain/programLineage.ts';
+import {
+  canonicalRevision,
+  isProgramPath,
+  parseRevision,
+  revisionPath,
+  serializeRevision,
+  UnsupportedProgramVersionError,
+  type ProgramRevision,
+} from '../domain/programRevision.ts';
 import type { KnownFile, OutboxEntry, SyncStore } from '../domain/sync.ts';
 import { backoffMs } from './backoff.ts';
 
@@ -43,6 +53,10 @@ export type SyncState = {
   confirmed: ReadonlySet<string>;
   /** Repository files that this version cannot use. */
   unusableFiles: readonly KnownFile[];
+  /** Personal program revisions that will be uploaded as soon as that is possible. */
+  programsWaiting: number;
+  /** Programs with device-only work that needs a decision: a conflict, or a refused upload. */
+  programsNeedingAttention: number;
 };
 
 type Dependencies = {
@@ -51,6 +65,8 @@ type Dependencies = {
   session: TokenSession;
   /** Called after workouts from other devices were added locally. */
   onImported: () => Promise<void>;
+  /** Called after program revisions were added, uploaded or confirmed. */
+  onProgramsChanged: () => Promise<void>;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
 };
@@ -72,6 +88,8 @@ export class SyncService {
     outbox: new Map(),
     confirmed: new Set(),
     unusableFiles: [],
+    programsWaiting: 0,
+    programsNeedingAttention: 0,
   });
   #connection: AbortController | null = null;
   #running: Promise<void> | null = null;
@@ -84,7 +102,11 @@ export class SyncService {
   /** Loads the bookkeeping. Works without any connection. */
   async load(): Promise<void> {
     try {
-      const { outbox, files, lastSyncAt } = await this.deps.store.load();
+      const [{ outbox, files, lastSyncAt }, { revisions }] = await Promise.all([
+        this.deps.store.load(),
+        this.deps.store.loadPrograms(),
+      ]);
+      const programs = summarize(revisions);
       const { problem } = this.state.get();
       this.#patch({
         loaded: true,
@@ -100,6 +122,8 @@ export class SyncService {
           ({ status }) => status === 'malformed' || status === 'unsupported',
         ),
         lastSyncAt,
+        programsWaiting: programs.waiting,
+        programsNeedingAttention: programs.attention,
       });
     } catch {
       this.#patch({ loaded: false, problem: { kind: 'local-storage', during: 'read' } });
@@ -142,6 +166,19 @@ export class SyncService {
     await this.#syncUnlessWaiting();
   }
 
+  /** A program revision was saved: upload it if possible. */
+  async programSaved(): Promise<void> {
+    await this.load();
+    await this.#syncUnlessWaiting();
+  }
+
+  /** Tries a program revision with an issue once more, at the user's request. */
+  async retryRevision(revisionId: string): Promise<void> {
+    await this.deps.store.setRevisionIssue(revisionId, null);
+    await this.load();
+    await this.sync();
+  }
+
   /** The network is back. */
   async online(): Promise<void> {
     await this.#syncUnlessWaiting();
@@ -152,7 +189,9 @@ export class SyncService {
     await this.load();
     const { lastSyncAt, outbox } = this.state.get();
     const age = this.deps.now() - (lastSyncAt ? Date.parse(lastSyncAt) : 0);
-    const pending = [...outbox.values()].some((entry) => entry.issue === null);
+    const pending =
+      [...outbox.values()].some((entry) => entry.issue === null) ||
+      this.state.get().programsWaiting > 0;
     if (pending || age >= MIN_REFRESH_MS) await this.#syncUnlessWaiting();
   }
 
@@ -216,8 +255,16 @@ export class SyncService {
 
   // Upload ------------------------------------------------------------------
 
-  /** Uploads waiting workouts one at a time, oldest first. */
+  /**
+   * Uploads waiting workouts and then waiting program revisions, one request at a time with a
+   * pause between writes, so that nothing is ever written concurrently.
+   */
   async #push(signal: AbortSignal): Promise<void> {
+    const writes = await this.#pushWorkouts(signal);
+    await this.#pushRevisions(signal, writes);
+  }
+
+  async #pushWorkouts(signal: AbortSignal): Promise<number> {
     const { store, sleep } = this.deps;
     const { outbox } = await store.load();
     const sessions: WorkoutSession[] = [];
@@ -232,6 +279,66 @@ export class SyncService {
       signal.throwIfAborted();
       await this.#upload(session, signal);
       await this.load();
+    }
+    return sessions.length;
+  }
+
+  /**
+   * One revision at a time. Which one is next is decided afresh after every upload: a revision is
+   * uploaded only when its parent is in the repository, and never while an earlier revision of its
+   * program is in conflict, so the repository can never hold a chain with a gap or a fork made by
+   * this app.
+   */
+  async #pushRevisions(signal: AbortSignal, alreadyWritten: number): Promise<void> {
+    const { store, sleep } = this.deps;
+    const tried = new Set<string>();
+    let written = alreadyWritten;
+    for (;;) {
+      const { revisions } = await store.loadPrograms();
+      const next = [...new Set(revisions.map(({ revision }) => revision.programId))]
+        .flatMap((programId) => {
+          const lineage = resolveLineage(programId, revisions);
+          return lineage.next ? [lineage.next] : [];
+        })
+        .filter(({ revisionId }) => !tried.has(revisionId))
+        .sort(
+          (a, b) => a.savedAt.localeCompare(b.savedAt) || a.revisionId.localeCompare(b.revisionId),
+        )[0];
+      if (!next) return;
+      tried.add(next.revisionId);
+      if (written > 0) await sleep(WRITE_INTERVAL_MS);
+      signal.throwIfAborted();
+      await this.#uploadRevision(next, signal);
+      written += 1;
+      await this.load();
+      await this.deps.onProgramsChanged();
+    }
+  }
+
+  async #uploadRevision(revision: ProgramRevision, signal: AbortSignal): Promise<void> {
+    const { remote, store } = this.deps;
+    const path = revisionPath(revision);
+    try {
+      const sha = await remote.create(path, serializeRevision(revision), signal);
+      await store.confirmRevision(revision.revisionId, { path, sha }, this.#timestamp());
+    } catch (error) {
+      if (!(error instanceof RemoteError)) throw error;
+      if (error.kind !== 'conflict' && error.kind !== 'rejected') throw error;
+      // As with workouts, only the stored content tells an earlier attempt whose answer was lost
+      // from a different revision that holds this number.
+      const existing = await remote.find(path, signal);
+      if (existing === null) {
+        if (error.kind === 'conflict') throw new RemoteError('server');
+        await store.setRevisionIssue(revision.revisionId, 'rejected');
+      } else if (isSameRevision(existing.content, revision)) {
+        await store.confirmRevision(
+          revision.revisionId,
+          { path, sha: existing.sha },
+          this.#timestamp(),
+        );
+      } else {
+        await store.setRevisionIssue(revision.revisionId, 'conflict');
+      }
     }
   }
 
@@ -273,6 +380,7 @@ export class SyncService {
     const knownByPath = new Map(known.map((file) => [file.path, file]));
     const changed = listing.files.filter(({ path, sha }) => knownByPath.get(path)?.sha !== sha);
     let added = false;
+    let programsAdded = false;
     try {
       for (let start = 0; start < changed.length; start += PARALLEL_READS) {
         const batch = changed.slice(start, start + PARALLEL_READS);
@@ -283,13 +391,19 @@ export class SyncService {
           signal.throwIfAborted();
           if (typeof content === 'string') {
             await store.recordUnusable(file, content, this.#timestamp());
-          } else if ((await store.importSession(content, file, this.#timestamp())) === 'added') {
+          } else if ('revision' in content) {
+            const result = await store.importRevision(content.revision, file, this.#timestamp());
+            programsAdded ||= result === 'added';
+          } else if (
+            (await store.importSession(content.session, file, this.#timestamp())) === 'added'
+          ) {
             added = true;
           }
         }
       }
     } finally {
       if (added) await this.deps.onImported();
+      if (programsAdded) await this.deps.onProgramsChanged();
     }
 
     const listed = new Set(listing.files.map((file) => file.path));
@@ -311,12 +425,21 @@ export class SyncService {
   async #read(
     file: { path: string; sha: string },
     signal: AbortSignal,
-  ): Promise<WorkoutSession | 'malformed' | 'unsupported'> {
+  ): Promise<
+    { session: WorkoutSession } | { revision: ProgramRevision } | 'malformed' | 'unsupported'
+  > {
     try {
-      const session = parseSession(await this.deps.remote.read(file, signal));
-      return sessionPath(session) === file.path ? session : 'malformed';
+      const text = await this.deps.remote.read(file, signal);
+      if (isProgramPath(file.path)) {
+        // A revision is accepted only at the path its own content names.
+        const revision = parseRevision(text);
+        return revisionPath(revision) === file.path ? { revision } : 'malformed';
+      }
+      const session = parseSession(text);
+      return sessionPath(session) === file.path ? { session } : 'malformed';
     } catch (error) {
       if (error instanceof UnsupportedVersionError) return 'unsupported';
+      if (error instanceof UnsupportedProgramVersionError) return 'unsupported';
       if (error instanceof DecodeError) return 'malformed';
       throw error;
     }
@@ -369,6 +492,32 @@ export class SyncService {
 /** Anything that is not a remote error came from the local database. */
 const kindOf = (error: unknown): SyncProblem =>
   error instanceof RemoteError ? error.kind : 'local-storage';
+
+/** Counts, for the whole device, what program synchronization still has to do. */
+function summarize(revisions: Parameters<typeof resolveLineage>[1]): {
+  waiting: number;
+  attention: number;
+} {
+  let waiting = 0;
+  let attention = 0;
+  for (const programId of new Set(revisions.map(({ revision }) => revision.programId))) {
+    const lineage = resolveLineage(programId, revisions);
+    const held = lineage.tailIssue?.revisions.length ?? 0;
+    waiting += lineage.unconfirmed.length - held;
+    if (lineage.tailIssue !== null || conflictedWork(lineage) !== null) attention += 1;
+  }
+  return { waiting, attention };
+}
+
+function isSameRevision(content: string | null, revision: ProgramRevision): boolean {
+  try {
+    return (
+      content !== null && canonicalRevision(parseRevision(content)) === canonicalRevision(revision)
+    );
+  } catch {
+    return false;
+  }
+}
 
 function isSameWorkout(content: string | null, session: WorkoutSession): boolean {
   try {

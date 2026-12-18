@@ -4,7 +4,7 @@ import { parseSession, serializeSession, sessionPath } from '../domain/session.t
 import type { WorkoutSession } from '../domain/session.ts';
 import { FakeGitHub, TEST_TOKEN } from '../test/fakeGitHub.ts';
 import { createTestServices } from '../test/services.ts';
-import { buildSession, START, testId } from '../test/workouts.ts';
+import { ABC_ACTIVE, buildSession, START, testId } from '../test/workouts.ts';
 import { backoffMs } from './backoff.ts';
 
 // Integration tests with real services and IndexedDB (in memory) against a MOCK of GitHub.
@@ -42,7 +42,7 @@ async function connect(device: Device, token = TEST_TOKEN) {
 
 async function completeWorkout(device: Device, day = 'a'): Promise<WorkoutSession> {
   device.clock.now += 60_000;
-  await device.workout.start(day);
+  await device.workout.start(ABC_ACTIVE, day);
   device.clock.now += 45 * 60_000;
   const session = await device.workout.finish();
   // The sync service learns about it in the background: it is queued, or uploaded already.
@@ -164,7 +164,7 @@ describe('uploading', () => {
   it('uploads one file when finishing is triggered twice', async () => {
     const device = await openDevice();
     await connect(device);
-    await device.workout.start('a');
+    await device.workout.start(ABC_ACTIVE, 'a');
     await Promise.all([device.workout.finish(), device.workout.finish()]);
     await vi.waitFor(() => expect(device.gitHub.files.size).toBe(1));
     await idle(device);

@@ -8,27 +8,49 @@ export type Route =
   | { screen: 'history' }
   | { screen: 'session'; sessionId: string }
   | { screen: 'progress' }
-  | { screen: 'settings' };
+  | { screen: 'settings' }
+  | { screen: 'exercises' }
+  | { screen: 'exercise'; exerciseId: string }
+  | { screen: 'programs' }
+  | { screen: 'program'; programId: string }
+  | { screen: 'program-edit'; programId: string };
 
 const SEGMENT = /^[a-z0-9-]{1,80}$/;
+const HOME: Route = { screen: 'home' };
 
 export function parseRoute(hash: string): Route {
-  const [screen, parameter = '', ...rest] = hash.replace(/^#\/?/, '').split('/');
-  if (rest.length > 0) return { screen: 'home' };
+  const [screen = '', parameter = '', action = '', ...rest] = hash.replace(/^#\/?/, '').split('/');
+  if (rest.length > 0) return HOME;
+  if (action !== '') {
+    return screen === 'programs' && action === 'edit' && SEGMENT.test(parameter)
+      ? { screen: 'program-edit', programId: parameter }
+      : HOME;
+  }
   if (parameter !== '') {
-    if (!SEGMENT.test(parameter)) return { screen: 'home' };
-    if (screen === 'day') return { screen, dayId: parameter };
-    if (screen === 'history') return { screen: 'session', sessionId: parameter };
-    return { screen: 'home' };
+    if (!SEGMENT.test(parameter)) return HOME;
+    switch (screen) {
+      case 'day':
+        return { screen, dayId: parameter };
+      case 'history':
+        return { screen: 'session', sessionId: parameter };
+      case 'exercises':
+        return { screen: 'exercise', exerciseId: parameter };
+      case 'programs':
+        return { screen: 'program', programId: parameter };
+      default:
+        return HOME;
+    }
   }
   switch (screen) {
     case 'workout':
     case 'history':
     case 'progress':
     case 'settings':
+    case 'exercises':
+    case 'programs':
       return { screen };
     default:
-      return { screen: 'home' };
+      return HOME;
   }
 }
 
@@ -40,6 +62,12 @@ export function routeHref(route: Route): string {
       return `#/day/${route.dayId}`;
     case 'session':
       return `#/history/${route.sessionId}`;
+    case 'exercise':
+      return `#/exercises/${route.exerciseId}`;
+    case 'program':
+      return `#/programs/${route.programId}`;
+    case 'program-edit':
+      return `#/programs/${route.programId}/edit`;
     default:
       return `#/${route.screen}`;
   }

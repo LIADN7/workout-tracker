@@ -53,40 +53,55 @@ until released, not by timing.
 The app asks the browser for persistent storage when the first workout starts; browsers may
 refuse. Workouts reach the repository only while the app is open and connected.
 
-## Manual backup (implemented in Batch 5)
+## Manual backup (Batch 5; personal programs added in Batch 6)
 
 Settings → **גיבוי ושחזור** → **הורדת קובץ גיבוי** saves `workout-tracker-backup-YYYY-MM-DD.json`
 through the browser's normal download.
 
 - **Contains:** every completed workout on this device, including workouts that are not synchronized
   yet, with their stable ids and exact content, plus which of them were not synchronized when the
-  file was made.
-- **Does not contain:** the access token, settings, the rest timer, synchronization bookkeeping or
-  the unfinished workout. A test checks that a file made while connected contains no token.
+  file was made. Since version 2 also every revision of every personal program (archived programs
+  included, with their stable program and revision ids), and which revisions were not synchronized.
+  Revisions that were set aside after a conflict are left out: their work lives on in the program
+  that was made from it.
+- **Does not contain:** the access token, settings, the choice of the active program, the rest
+  timer, synchronization bookkeeping, the unfinished workout or an unsaved editor draft. A test checks that a file made while connected contains no token.
 - **Sends nothing:** the file is created in memory and downloaded from a local object URL. No
   request is made.
 - **Privacy:** the file holds the workout history in plain text. Keep it where you would keep the
   data repository itself.
 
-### File format (`backupVersion: 1`)
+### File format (`backupVersion: 2`)
 
 ```jsonc
 {
   "format": "workout-tracker-backup",
-  "backupVersion": 1,
+  "backupVersion": 2,
   "createdAt": "2026-12-17T18:00:00.000Z", // UTC
-  "contents": "Completed workouts stored on this device, including workouts that are not synchronized yet. No access token, no settings and no unfinished workout.",
+  "contents": "Completed workouts and personal program revisions stored on this device, …",
   "sessionSchemaVersion": 1, // schema of the workouts below (data-format.md)
-  "counts": { "sessions": 2, "notSynchronized": 1 },
+  "programRevisionSchemaVersion": 1, // schema of the revisions below
+  "counts": {
+    "sessions": 2,
+    "notSynchronized": 1,
+    "programs": 1,
+    "programRevisions": 3,
+    "programRevisionsNotSynchronized": 1,
+  },
   "notSynchronized": ["…workout id…"],
   "sessions": [/* completed workouts exactly as in data-format.md, newest first */],
+  "programRevisionsNotSynchronized": ["…revision id…"],
+  "programs": [/* program revisions exactly as in data-format.md, by program and number */],
 }
 ```
 
-`src/domain/backup.ts` is the definition. A future change of the envelope increases
-`backupVersion`; the reader must keep accepting version 1.
+`src/domain/backup.ts` is the definition. **Compatibility:** version 1 files (workouts only, written by
+Batch 5) are still read: they restore workouts and no programs. A file of a newer version than the
+app knows is refused as a whole. The Batch 5 app refuses a version 2 file explicitly ("created by a
+newer version") instead of silently ignoring its programs. A future change of the envelope
+increases `backupVersion`; the reader must keep accepting versions 1 and 2.
 
-## Restore (implemented in Batch 5)
+## Restore (Batch 5; personal programs added in Batch 6)
 
 Settings → **שחזור מקובץ** → choose a backup file.
 
@@ -95,7 +110,8 @@ Settings → **שחזור מקובץ** → choose a backup file.
    data; damaged entries and workouts from a newer app version are counted and skipped.
 2. **Preview.** The app shows how many workouts are new, already present with identical content,
    present with different content, invalid or too new.
-3. **Restore on confirmation.** Only new workouts are added, all in one IndexedDB transaction.
+3. **Restore on confirmation.** Only new workouts are added, all in one IndexedDB transaction, and
+   then the new program revisions in another (rules below).
    - Identical workouts are skipped, so restoring the same file twice creates no duplicate.
    - A workout whose id exists locally with different content is **not** changed; it is reported.
      The same applies to an unreadable local record with that id.
@@ -105,9 +121,31 @@ Settings → **שחזור מקובץ** → choose a backup file.
    content is recognised as synchronized, one with different content is flagged as a conflict.
    Restoring therefore never creates a duplicate file in the repository.
 
+### Restoring program revisions
+
+`planProgramRestore` (`src/domain/programRestore.ts`) decides, and the same plan is shown in the
+preview and applied in the transaction. Histories are never merged:
+
+- a revision whose id is already here with the same content is **identical** and skipped, so a file
+  can be restored twice;
+- the same id with other content, or another revision at a number that is already taken in that
+  program (including a second first revision), is a **conflict**: the local revision stays, the
+  backup's is not added and the preview says so;
+- a revision whose parent is not known (here or earlier in the file), for example the descendant of
+  a conflicting one, is **unlinked** and not added;
+- everything else is added, parents first. Revisions added from a file continue a local chain if they
+  follow its head; they never replace or reorder anything.
+
+Restored revisions are **not** marked as synchronized. They wait like any new revision; when
+connected, a revision that the repository already holds with identical content is recognised as
+synchronized by the normal read-back, and no second file is created. Archive state travels inside the
+revisions, so an archived program is restored archived.
+
 Tests: `src/domain/backup.test.ts` (format, validation), `src/application/backupService.test.ts`
 (recovery after cleared storage, repeated restore, conflicts, upload once against the GitHub
-mock) and `e2e/backup.spec.ts` (real download under the production CSP, restore into an empty
+mock), `src/application/programBackup.test.ts` and `src/domain/programRestore.test.ts` (programs: round
+trip with stable ids, archive state, nothing marked synchronized, repeated restore, clashing histories,
+version 1 and newer files) and `e2e/backup.spec.ts` (real download under the production CSP, restore into an empty
 browser profile, accessibility of the preview).
 
 ## Recovery paths
@@ -123,7 +161,7 @@ browser profile, accessibility of the preview).
 
 - No automatic or scheduled backup: the browser cannot write files without a user action, and
   there is no server.
-- The unfinished workout is not part of the backup.
+- The unfinished workout and unsaved program drafts are not part of the backup.
 - No merge or edit tool for conflicts; resolve them in the repository, as described in
   [synchronization.md](synchronization.md#conflict-rules).
 - Download and file selection were tested in desktop and Pixel 7 emulation of Chromium, not on a

@@ -39,18 +39,19 @@ TypeScript is on the 6.0 line because `typescript-eslint` does not support TypeS
 
 ```text
 index.html            Entry point: semantics, metadata, #root and the module script only
-public/exercises/     Exercise illustrations
+public/exercises/     Exercise illustrations (104 files, licences in docs/exercise-images.md)
 src/
   main.tsx            Imports global styles and mounts the app
   app/                Composition root: creates the services, mounts the app, registers the worker
-  features/           Screens: home, workout, history, settings; shared/ holds what they have in common
+  features/           Screens: home, workout, history, settings, exercises, programs (library, editor);
+                      shared/ holds what they have in common
   components/         Presentational building blocks without knowledge of workouts
   navigation/         Hash router
-  application/        Services with state: active workout, rest timer, history, backup
+  application/        Services with state: active workout, rest timer, history, programs, backup
   sync/               Synchronization service
   auth/               Token held in memory
   domain/             Types, validation and rules; pure TypeScript. Interfaces of the stores
-  content/            The ABC program and the exercise catalog
+  content/            The exercise catalog and the four built-in program templates (ABC and three more)
   data/local/         IndexedDB implementations
   data/remote/        GitHub implementation
   platform/           Browser facilities: sound, persistent storage, file download
@@ -71,7 +72,10 @@ app ──> features ──> components
  └──> data (local, remote) ──────────────────┘
 ```
 
-- `domain` imports no other layer, no React and no browser API. It defines the interfaces
+- `domain` imports no other layer, no React and no browser API. Program rules live here as pure
+  functions: `programRevision` (envelope), `programLineage` (which revisions are the program and what
+  may be uploaded), `programEditing` (every edit the editor makes), `programRestore` (backup),
+  `workoutPlan`, `exerciseSearch`. It defines the interfaces
   (`ports.ts`, `remote.ts`, `sync.ts`) that `data` implements.
 - `features` talk to services only, never to IndexedDB or `fetch`.
 - `sync` additionally uses the token session from `auth` and the small observable from `application`.
@@ -81,21 +85,33 @@ app ──> features ──> components
 
 ## Main decisions
 
-| Decision                            | Reason                                                                                                   |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Services outside React              | A workout, timer or upload must not depend on which screen is mounted. `useSyncExternalStore` reads them |
-| Types derived from decoders         | Stored and remote data is untrusted; one definition serves as type and as validation                     |
-| Every change is saved at once       | There is no save button. Writes are queued and carry a revision, so two tabs cannot overwrite each other |
-| Outbox written with the workout     | One transaction: a completed workout cannot exist without being known as not synchronized                |
-| One immutable file per workout      | No shared file, so devices never compete for one; every step can be repeated safely                      |
-| Compare content after 409/422       | The status does not tell a lost answer from a conflict                                                   |
-| Timer stores its end time           | Background throttling, sleep and reloads cannot make it drift                                            |
-| Weight belongs to the exercise      | Matches how people train; a set stores a weight only when it differs                                     |
-| Suggestions are visibly not records | A weight from last time becomes data only when a set is completed with it                                |
-| "Synchronized" needs proof          | Only an upload, a read-back or a download marks a workout as synchronized; no record means waiting       |
-| Backup is a manual local file       | Covers cleared browser storage without a server; restore only adds, never replaces                       |
-| Hash routing, about 60 lines        | GitHub Pages has no rewrites; no library needed                                                          |
-| No state, database or sync library  | The needs are small and the behaviour must be fully understood and tested                                |
+Batch 6 added the rows at the end of this table.
+
+| Decision                                       | Reason                                                                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Services outside React                         | A workout, timer or upload must not depend on which screen is mounted. `useSyncExternalStore` reads them            |
+| Types derived from decoders                    | Stored and remote data is untrusted; one definition serves as type and as validation                                |
+| Every change is saved at once                  | There is no save button. Writes are queued and carry a revision, so two tabs cannot overwrite each other            |
+| Outbox written with the workout                | One transaction: a completed workout cannot exist without being known as not synchronized                           |
+| One immutable file per workout                 | No shared file, so devices never compete for one; every step can be repeated safely                                 |
+| Compare content after 409/422                  | The status does not tell a lost answer from a conflict                                                              |
+| Timer stores its end time                      | Background throttling, sleep and reloads cannot make it drift                                                       |
+| Weight belongs to the exercise                 | Matches how people train; a set stores a weight only when it differs                                                |
+| Suggestions are visibly not records            | A weight from last time becomes data only when a set is completed with it                                           |
+| "Synchronized" needs proof                     | Only an upload, a read-back or a download marks a workout as synchronized; no record means waiting                  |
+| Backup is a manual local file                  | Covers cleared browser storage without a server; restore only adds, never replaces                                  |
+| Hash routing, about 60 lines                   | GitHub Pages has no rewrites; no library needed                                                                     |
+| No state, database or sync library             | The needs are small and the behaviour must be fully understood and tested                                           |
+| Personal programs are immutable revisions      | A save is one create-only file, like a workout: no update-in-place, no shared mutable file, history for free        |
+| The program is a chain, not the highest number | Two devices that edit offline both create "revision 3"; only parent links tell which one a later revision continues |
+| A revision is uploaded after its parent        | The repository can never hold a gap or a fork made by this app; conflicts stop everything behind them               |
+| Conflicts are resolved by a copy               | Nothing is merged, overwritten or discarded; the user keeps the local version as a new program                      |
+| Active program is per device                   | Needs no mutable shared file; a phone and a tablet may train different programs                                     |
+| A workout copies its plan when it starts       | Editing, archiving or switching a program (or a conflict) cannot change a running workout                           |
+| Explicit save in the editor                    | One revision per save keeps the repository small; a local draft protects unfinished work                            |
+| Built-in templates are code                    | Always readable, never edited, validated at start-up like ABC                                                       |
+| Muscle map is original artwork                 | Exercise drawings cannot be recoloured without breaking their licence terms; no third-party anatomy art needed      |
+| Drag and drop with Pointer Events              | About 150 lines, tested with real mouse and touch input; the arrow buttons are the accessible path anyway           |
 
 ## HTML entry point
 

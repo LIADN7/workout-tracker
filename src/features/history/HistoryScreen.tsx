@@ -4,7 +4,7 @@ import { workoutProgress } from '../../domain/activeWorkout.ts';
 import type { WorkoutSession } from '../../domain/session.ts';
 import { routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
-import { formatDate, formatDuration, formatProgress } from '../shared/format.ts';
+import { accentOf, formatDate, formatDuration, formatProgress } from '../shared/format.ts';
 import { HistoryGate } from '../shared/HistoryGate.tsx';
 import { SyncBadge } from '../shared/SyncBadge.tsx';
 
@@ -38,7 +38,7 @@ function SessionCard({ session }: { session: WorkoutSession }) {
   return (
     <a
       className="session-card"
-      data-day={session.day.id}
+      data-day={accentOf(session.day.label)}
       href={routeHref({ screen: 'session', sessionId: session.id })}
     >
       <span className="day-badge" aria-hidden="true">

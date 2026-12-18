@@ -24,7 +24,7 @@ features, abstractions or dependencies that the current batch does not require.
 ## Workflow
 
 Work is organised into batches on an integration branch (`batch/...`), each ending in one central pull
-request. Batches 1 to 4 are merged. Batch 5 is on `batch/05-validation-polish`. See
+request. Batches 1 to 5 are merged. Batch 6 is on `batch/06-workout-builder`. See
 `docs/roadmap.md` for the current status.
 
 For every batch or sub-batch:
@@ -87,6 +87,14 @@ Do not silently expand scope. Functionality that belongs to a later batch must n
 - Never edit a released database migration or workout schema; add a new version
   (`docs/data-format.md`).
 - Increase the programme `version` when its content changes. Exercise and slot ids are permanent.
+  Built-in templates (`src/content/`) are immutable code: a change of content is a new `version` and
+  must update `docs/program-templates.md` and its test. The original ABC program has a golden test.
+- A personal program revision, local or in the data repository, is never edited or deleted. A save
+  is a new revision whose parent is the revision it continues. Never choose "the highest revision
+  number": use `src/domain/programLineage.ts`, upload a revision only after its parent is confirmed,
+  and resolve conflicts only by keeping local work as a new program.
+- The completed workout schema and paths do not change. A running workout takes what it needs from
+  its program when it starts (`workoutPlan`), never from the current program.
 - No workout data, real or synthetic, outside test code.
 
 ## Verification

@@ -21,10 +21,28 @@ export const migrations: readonly Migration[] = [
     database.createObjectStore('remoteFiles', { keyPath: 'path' });
     database.createObjectStore('syncMeta', { keyPath: 'key' });
   },
+  // Version 3 (Batch 6): personal programs. Purely additive: nothing that exists is touched.
+  (database) => {
+    // Immutable revisions, never updated once written.
+    database
+      .createObjectStore('programRevisions', { keyPath: 'revisionId' })
+      .createIndex('byProgram', 'programId');
+    // What this device knows about each revision: upload problems and whether it was set aside.
+    database
+      .createObjectStore('programSync', { keyPath: 'revisionId' })
+      .createIndex('byProgram', 'programId');
+  },
 ];
 
 export type StoreName =
-  'drafts' | 'sessions' | 'preferences' | 'outbox' | 'remoteFiles' | 'syncMeta';
+  | 'drafts'
+  | 'sessions'
+  | 'preferences'
+  | 'outbox'
+  | 'remoteFiles'
+  | 'syncMeta'
+  | 'programRevisions'
+  | 'programSync';
 
 export function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {

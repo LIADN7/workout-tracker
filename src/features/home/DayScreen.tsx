@@ -3,8 +3,8 @@ import { AppShell } from '../../components/AppShell.tsx';
 import { lastWeights } from '../../domain/performance.ts';
 import type { WorkoutDay } from '../../domain/program.ts';
 import { navigate, routeHref } from '../../navigation/router.ts';
-import { formatPrescription, formatWeight, GROUP_LABEL } from '../shared/format.ts';
-import { useObservable, useServices } from '../shared/services.ts';
+import { accentOf, formatPrescription, formatWeight, GROUP_LABEL } from '../shared/format.ts';
+import { useActiveProgram, useObservable, useServices } from '../shared/services.ts';
 import { WorkoutStorageNotice } from '../shared/WorkoutStorageNotice.tsx';
 
 /** Overview of one workout day before starting it. */
@@ -16,7 +16,7 @@ export function DayScreen({ day }: { day: WorkoutDay }) {
   return (
     <AppShell
       title={`אימון ${day.label} · ${day.title}`}
-      subtitle={day.focus}
+      subtitle={day.focus === '' ? undefined : day.focus}
       back={{ href: routeHref({ screen: 'home' }), label: 'חזרה לבחירת אימון' }}
       bottom={<StartBar dayId={day.id} />}
     >
@@ -28,7 +28,7 @@ export function DayScreen({ day }: { day: WorkoutDay }) {
           ))}
         </ul>
       )}
-      <ol className="overview" data-day={day.id}>
+      <ol className="overview" data-day={accentOf(day.label)}>
         {day.groups.map((group) => (
           <li key={group.id} className="card overview__group">
             <p className="group-label">{GROUP_LABEL[group.kind]}</p>
@@ -57,6 +57,7 @@ export function DayScreen({ day }: { day: WorkoutDay }) {
 /** Starts the workout, or leads back to the one that is still in progress. */
 function StartBar({ dayId }: { dayId: string }) {
   const { workout } = useServices();
+  const active = useActiveProgram();
   const state = useObservable(workout.state);
   const [failed, setFailed] = useState(false);
 
@@ -74,7 +75,7 @@ function StartBar({ dayId }: { dayId: string }) {
   const start = async () => {
     setFailed(false);
     try {
-      await workout.start(dayId);
+      await workout.start(active, dayId);
       navigate({ screen: 'workout' });
     } catch {
       setFailed(true);

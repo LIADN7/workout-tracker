@@ -238,10 +238,11 @@ test('access problems are explained in Hebrew', async ({ page, context }) => {
 
   gitHub.validToken = 'another token';
   await connectToGitHub(page, TEST_TOKEN);
-  await expect(page.getByRole('alert')).toContainText('האסימון לא תקף');
+  // While the new attempt runs, the message of the earlier one is still on screen: pick by text.
+  await expect(page.getByRole('alert').filter({ hasText: 'האסימון לא תקף' })).toBeVisible();
 
   gitHub.validToken = TEST_TOKEN;
   gitHub.isPrivate = false;
   await connectToGitHub(page, TEST_TOKEN);
-  await expect(page.getByRole('alert')).toContainText('מאגר הנתונים ציבורי');
+  await expect(page.getByRole('alert').filter({ hasText: 'מאגר הנתונים ציבורי' })).toBeVisible();
 });

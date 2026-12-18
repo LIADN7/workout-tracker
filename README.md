@@ -13,31 +13,38 @@ GitHub repository.
 
 ## Status
 
-Batches 1 to 4 (foundation, programme, workout experience, storage and synchronization) are merged
-and live. Batch 5 (production validation, fixes, backup and restore, save status, password-manager-friendly
-token form) is on `batch/05-validation-polish` and waits for the owner's review. Synchronization is tested
+Batches 1 to 5 (foundation, programme, workout experience, storage and synchronization, production
+validation, backup and restore, save status, password-manager-friendly token form) are merged and
+live. Batch 6 (exercise library, program templates, personal programs and a visual program editor) is
+on `batch/06-workout-builder` and waits for the owner's review. Synchronization is tested
 against a mock of the GitHub API only; the first run against the real repository is a
 [manual step for the owner](docs/synchronization.md#live-test-for-the-owner). Details:
 [docs/roadmap.md](docs/roadmap.md).
 
 ## What it does
 
-- **Programme:** the fixed ABC programme with 20 exercises, instructions and locally stored
-  illustrations.
+- **Exercises:** a library of 55 exercises with Hebrew and English names, instructions, locally stored
+  illustrations, muscle and equipment data and a front and back muscle map; search and filters.
+- **Programs:** four built-in templates (ABC unchanged, AB, Full Body, Full Body A/B/C) that cannot be
+  edited, personal copies or new programs built in a visual editor (add, replace, reorder by dragging,
+  supersets, sets and repetitions), archived instead of deleted. The active program is chosen per
+  device. See [docs/programs.md](docs/programs.md).
 - **Workout:** one weight per exercise for all sets (with the last used weight as a suggestion), one
   tap per completed set, optional weight and repetitions per set, supersets, drop sets, timed and
   optional sets. An unfinished workout survives a refresh or a crash.
 - **Rest timer:** started by hand, one for the whole workout, ±15 seconds, presets, sound.
 - **History and progress:** all completed workouts with details, and a cautious comparison with the
   previous performance of the same exercise.
-- **Synchronization (optional):** one immutable JSON file per workout in the private repository.
-- **Backup:** a JSON file with every completed workout, and a restore that only adds missing ones.
+- **Synchronization (optional):** one immutable JSON file per workout and per saved program revision in
+  the private repository; conflicts between devices keep both versions.
+- **Backup:** a JSON file with every completed workout and personal program, and a restore that only
+  adds what is missing.
 
 Needs a current browser: Chrome or Edge 116, Firefox 124, Safari or iOS 17.4, or newer. Automated
 tests run in Chromium. The live site was also checked once with Playwright's Firefox and WebKit
 engines (desktop and iPhone emulation); real Safari and real phones have not been tested.
 
-Not included: editing the programme, editing or deleting completed workouts, charts, background
+Not included: editing or deleting completed workouts, merging program versions, charts, background
 synchronization.
 
 ## Stack
@@ -49,7 +56,9 @@ only runtime dependency.
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md): stack, source layout, layers and main decisions
-- [docs/data-format.md](docs/data-format.md): workout schema, local database, remote files
+- [docs/data-format.md](docs/data-format.md): workout and program schemas, local database, remote files
+- [docs/programs.md](docs/programs.md): using programs and the editor; the rules behind them
+- [docs/program-templates.md](docs/program-templates.md): the content of the four templates, for review
 - [docs/synchronization.md](docs/synchronization.md): creating a token, connecting, sync and conflict
   rules, offline use, limitations
 - [docs/deployment.md](docs/deployment.md): Pages deployment, service worker, repository settings

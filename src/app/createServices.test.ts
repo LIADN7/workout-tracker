@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { toggleSet } from '../domain/activeWorkout.ts';
 import { LocalDatabase } from '../data/local/database.ts';
 import { holdWrites } from '../test/heldWrites.ts';
+import { ABC_ACTIVE } from '../test/workouts.ts';
 import { createTestServices, uniqueDatabaseName } from '../test/services.ts';
 import { startServices } from './createServices.ts';
 
@@ -17,7 +18,7 @@ describe('startServices', () => {
     const { services } = createTestServices({ database });
     startServices(services);
     await services.workout.load();
-    await services.workout.start('a');
+    await services.workout.start(ABC_ACTIVE, 'a');
     expect(leavingNeedsConfirmation()).toBe(false);
 
     const held = holdWrites(database);

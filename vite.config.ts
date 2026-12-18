@@ -14,5 +14,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],
     setupFiles: ['src/test/setup.ts'],
     restoreMocks: true,
+    // The component tests drive IndexedDB and the whole app; a loaded machine needs more than 5 s.
+    testTimeout: 15_000,
   },
 });

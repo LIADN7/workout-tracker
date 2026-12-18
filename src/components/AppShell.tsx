@@ -3,7 +3,7 @@ import { Icon } from './Icon.tsx';
 
 type AppShellProps = {
   title: string;
-  subtitle?: string;
+  subtitle?: string | undefined;
   /** Where the back link leads; omitted on top-level screens. */
   back?: { href: string; label: string; onClick?: (event: MouseEvent) => void };
   /** Extra content inside the header, such as a progress bar. */

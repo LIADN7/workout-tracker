@@ -8,7 +8,6 @@ import {
   toggleSet,
 } from '../../domain/activeWorkout.ts';
 import { performancesOf, recordedWeight } from '../../domain/performance.ts';
-import type { PlannedExercise } from '../../domain/program.ts';
 import type { DraftExercise, SetPerformance } from '../../domain/session.ts';
 import { ExerciseGuide } from '../shared/ExerciseGuide.tsx';
 import {
@@ -18,25 +17,26 @@ import {
   summarizePerformance,
 } from '../shared/format.ts';
 import { Illustration } from '../shared/Illustration.tsx';
+import { MuscleMap } from '../shared/MuscleMap.tsx';
 import { useObservable, useServices } from '../shared/services.ts';
 import { SetDetails } from './SetDetails.tsx';
 import { WeightField } from './WeightField.tsx';
 
 type ExerciseCardProps = {
   exercise: DraftExercise;
-  /** Program notes for this slot; undefined if the program changed since the workout started. */
-  planned: PlannedExercise | undefined;
+  /** The program's notes for this slot, as copied when the workout started. */
+  notes: readonly string[];
 };
 
-export function ExerciseCard({ exercise, planned }: ExerciseCardProps) {
+export function ExerciseCard({ exercise, notes }: ExerciseCardProps) {
   const { catalog, workout, timer } = useServices();
-  const [panel, setPanel] = useState<'guide' | 'details' | null>(null);
+  const [panel, setPanel] = useState<'guide' | 'muscles' | 'details' | null>(null);
   const panelId = useId();
   const { slotId } = exercise;
   const definition = catalog.get(exercise.exerciseId);
   const thumbnail = definition?.media?.frames[0]?.file;
   const target = exercise.sets[0]?.target;
-  const toggle = (name: 'guide' | 'details') => setPanel(panel === name ? null : name);
+  const toggle = (name: 'guide' | 'muscles' | 'details') => setPanel(panel === name ? null : name);
   const restore = () => workout.update((current) => setSkipped(current, slotId, false));
 
   if (exercise.skipped) {
@@ -103,6 +103,18 @@ export function ExerciseCard({ exercise, planned }: ExerciseCardProps) {
           איך מבצעים
           <Icon name="chevron" />
         </button>
+        {definition && (
+          <button
+            type="button"
+            className="text-button"
+            aria-expanded={panel === 'muscles'}
+            aria-controls={panelId}
+            onClick={() => toggle('muscles')}
+          >
+            שרירים פעילים
+            <Icon name="chevron" />
+          </button>
+        )}
         <button
           type="button"
           className="text-button"
@@ -135,7 +147,13 @@ export function ExerciseCard({ exercise, planned }: ExerciseCardProps) {
       </div>
 
       <div id={panelId} hidden={panel === null}>
-        {panel === 'guide' && <ExerciseGuide exercise={definition} notes={planned?.notes ?? []} />}
+        {panel === 'guide' && <ExerciseGuide exercise={definition} notes={notes} />}
+        {panel === 'muscles' && definition && (
+          <MuscleMap
+            primary={definition.muscles.primary}
+            secondary={definition.muscles.secondary}
+          />
+        )}
         {panel === 'details' && (
           <SetDetails
             exercise={exercise}
@@ -180,9 +198,12 @@ function SetButton(props: { set: SetPerformance; position: number; onToggle: () 
         {text}
       </span>
       {flag && (
-        <span className="set-button__flag" aria-hidden="true">
-          {flag}
-        </span>
+        <>
+          {/* A space, so that the visible words are the ones of the name ("איכות רשות"). */}{' '}
+          <span className="set-button__flag" aria-hidden="true">
+            {flag}
+          </span>
+        </>
       )}
     </button>
   );

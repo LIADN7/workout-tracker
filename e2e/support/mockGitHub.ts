@@ -4,11 +4,12 @@ import { FakeGitHub } from '../../src/test/fakeGitHub.ts';
 /**
  * Answers every request to api.github.com from an in-memory mock, so no test ever reaches GitHub.
  * Playwright's offline mode does not apply to intercepted requests; use `online` instead.
+ * Several browser profiles ("devices") can share one repository by passing the same `shared` mock.
  */
-export async function mockGitHub(target: Page | BrowserContext) {
-  const gitHub = new FakeGitHub();
+export async function mockGitHub(target: Page | BrowserContext, shared?: FakeGitHub) {
+  const gitHub = shared ?? new FakeGitHub();
   // Like the real repository, it is not empty before the first workout.
-  gitHub.files.set('README.md', '# Workout data');
+  if (!shared) gitHub.files.set('README.md', '# Workout data');
   const network = { online: true };
   await target.route('https://api.github.com/**', async (route) => {
     const request = route.request();

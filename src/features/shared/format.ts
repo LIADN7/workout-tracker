@@ -58,6 +58,13 @@ export function weightInputText(weight: Weight | null): string {
   return weight.kind === 'external' ? String(weight.kg) : '0';
 }
 
+/**
+ * The colour family of a workout day. Programs can have any days, so it follows the letter of the
+ * day (A, B, C, then around again) instead of an id that only the built-in program has.
+ */
+export const accentOf = (label: string): 'a' | 'b' | 'c' =>
+  (['a', 'b', 'c'] as const)[(((label.charCodeAt(0) - 65) % 3) + 3) % 3] ?? 'a';
+
 export const GROUP_LABEL: Record<GroupKind, string> = {
   single: 'תרגיל יחיד',
   superset: 'סופר־סט',

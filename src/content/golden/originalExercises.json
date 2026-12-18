@@ -1,0 +1,508 @@
+[
+  {
+    "id": "machine-chest-press",
+    "name": {
+      "he": "לחיצת חזה בישיבה במכונה",
+      "en": "Machine chest press"
+    },
+    "cues": ["כוון ידיות לגובה מרכז החזה."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "machine-chest-press-1.svg",
+          "alt": "לחיצת חזה בישיבה במכונה: תנוחת התחלה"
+        },
+        {
+          "file": "machine-chest-press-2.svg",
+          "alt": "לחיצת חזה בישיבה במכונה: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "incline-machine-chest-press",
+    "name": {
+      "he": "לחיצת חזה בשיפוע / כתפיים",
+      "en": "Incline machine chest press"
+    },
+    "cues": ["סוג המכונה המדויק דורש אימות."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "incline-machine-chest-press-1.svg",
+          "alt": "לחיצת חזה בשיפוע: תנוחת התחלה"
+        },
+        {
+          "file": "incline-machine-chest-press-2.svg",
+          "alt": "לחיצת חזה בשיפוע: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "dumbbell-lateral-raise",
+    "name": {
+      "he": "הרחקת כתפיים לצדדים",
+      "en": "Dumbbell lateral raise"
+    },
+    "cues": ["הרם לצדדים בשליטה."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "dumbbell-lateral-raise-1.svg",
+          "alt": "הרחקת כתפיים לצדדים: תנוחת התחלה"
+        },
+        {
+          "file": "dumbbell-lateral-raise-2.svg",
+          "alt": "הרחקת כתפיים לצדדים: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "pec-deck-fly",
+    "name": {
+      "he": "פרפר לחזה במכונה",
+      "en": "Pec deck fly"
+    },
+    "cues": ["קרב את הזרועות מול החזה."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "pec-deck-fly-1.svg",
+          "alt": "פרפר לחזה במכונה: תנוחת התחלה"
+        },
+        {
+          "file": "pec-deck-fly-2.svg",
+          "alt": "פרפר לחזה במכונה: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "cable-rope-triceps-pushdown",
+    "name": {
+      "he": "פשיטת מרפקים בחבל",
+      "en": "Cable rope triceps pushdown"
+    },
+    "cues": [],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "cable-rope-triceps-pushdown-1.svg",
+          "alt": "פשיטת מרפקים בחבל: תנוחת התחלה"
+        },
+        {
+          "file": "cable-rope-triceps-pushdown-2.svg",
+          "alt": "פשיטת מרפקים בחבל: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "pull-up-or-lat-pulldown",
+    "name": {
+      "he": "מתח / פולי עליון",
+      "en": "Pull up / lat pulldown"
+    },
+    "cues": ["אפשר לעבור לפולי עליון."],
+    "load": {
+      "mode": "bodyweight-or-external",
+      "comparable": false
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "pull-up-or-lat-pulldown-1.svg",
+          "alt": "מתח: תלייה בידיים ישרות"
+        },
+        {
+          "file": "pull-up-or-lat-pulldown-2.svg",
+          "alt": "מתח: הגוף למעלה, הסנטר ליד המוט"
+        },
+        {
+          "file": "pull-up-or-lat-pulldown-3.svg",
+          "alt": "פולי עליון: ידיים ישרות למעלה"
+        },
+        {
+          "file": "pull-up-or-lat-pulldown-4.svg",
+          "alt": "פולי עליון: המוט משוך למטה"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "seated-cable-row",
+    "name": {
+      "he": "חתירה בישיבה",
+      "en": "Seated cable row"
+    },
+    "cues": ["משוך מרפקים לאחור."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "seated-cable-row-1.svg",
+          "alt": "חתירה בישיבה: תנוחת התחלה"
+        },
+        {
+          "file": "seated-cable-row-2.svg",
+          "alt": "חתירה בישיבה: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "one-arm-dumbbell-rear-delt-row",
+    "name": {
+      "he": "חתירה ביד אחת במרפק פתוח עם תמיכת ספסל",
+      "en": "One arm dumbbell rear delt row, flat bench, elbow out"
+    },
+    "cues": [
+      "תמוך ביד ובברך בספסל יציב, שמור גב ניטרלי ומשוך מרפק הצידה לכיוון קו הכתף במשקל קל, ללא סיבוב הגו."
+    ],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "one-arm-dumbbell-rear-delt-row-1.svg",
+          "alt": "חתירה ביד אחת במרפק פתוח: תנוחת התחלה"
+        },
+        {
+          "file": "one-arm-dumbbell-rear-delt-row-2.svg",
+          "alt": "חתירה ביד אחת במרפק פתוח: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "straight-arm-cable-pulldown",
+    "name": {
+      "he": "הורדת ידיים ישרות בפולי",
+      "en": "Straight arm cable pulldown"
+    },
+    "cues": ["פולי עליון, מרפקים מעט כפופים וקבועים, משוך לכיוון הירכיים ללא תנופה."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "straight-arm-cable-pulldown-1.svg",
+          "alt": "הורדת ידיים ישרות בפולי: תנוחת התחלה"
+        },
+        {
+          "file": "straight-arm-cable-pulldown-2.svg",
+          "alt": "הורדת ידיים ישרות בפולי: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "standing-cable-biceps-curl",
+    "name": {
+      "he": "כפיפת מרפקים בפולי",
+      "en": "Standing cable biceps curl"
+    },
+    "cues": ["פולי תחתון, מרפקים לצד הגוף. החלף גובה ומשקל בבטחה."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "standing-cable-biceps-curl-1.svg",
+          "alt": "כפיפת מרפקים בפולי: תנוחת התחלה"
+        },
+        {
+          "file": "standing-cable-biceps-curl-2.svg",
+          "alt": "כפיפת מרפקים בפולי: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "dumbbell-hammer-curl",
+    "name": {
+      "he": "כפיפת מרפקים באחיזת פטיש",
+      "en": "Dumbbell hammer curl"
+    },
+    "cues": ["כפות ידיים זו מול זו, ללא תנופה."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "dumbbell-hammer-curl-1.svg",
+          "alt": "כפיפת מרפקים באחיזת פטיש: תנוחת התחלה"
+        },
+        {
+          "file": "dumbbell-hammer-curl-2.svg",
+          "alt": "כפיפת מרפקים באחיזת פטיש: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "weighted-crunch",
+    "name": {
+      "he": "כפיפות בטן עם משקולת",
+      "en": "Weighted crunch, dumbbell on chest"
+    },
+    "cues": ["החזק משקולת צמודה לחזה וכופף את הגו ללא משיכה בצוואר."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "weighted-crunch-1.svg",
+          "alt": "כפיפות בטן: תנוחת התחלה"
+        },
+        {
+          "file": "weighted-crunch-2.svg",
+          "alt": "כפיפות בטן: תנוחת סיום"
+        }
+      ],
+      "caveat": "באיור אין משקולת והרגליים על ספסל. בתוכנית מחזיקים משקולת צמודה לחזה."
+    }
+  },
+  {
+    "id": "dumbbell-forward-lunge",
+    "name": {
+      "he": "לאנג׳ים עם משקולות או חופשי",
+      "en": "Dumbbell forward lunge"
+    },
+    "cues": ["רד בשליטה ושמור על שיווי משקל."],
+    "load": {
+      "mode": "bodyweight-or-external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "dumbbell-forward-lunge-1.svg",
+          "alt": "לאנג׳ עם משקולות: תנוחת התחלה"
+        },
+        {
+          "file": "dumbbell-forward-lunge-2.svg",
+          "alt": "לאנג׳ עם משקולות: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "seated-leg-extension",
+    "name": {
+      "he": "פשיטת ברכיים בישיבה",
+      "en": "Seated leg extension"
+    },
+    "cues": ["יישר ברכיים בשליטה."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "seated-leg-extension-1.svg",
+          "alt": "פשיטת ברכיים בישיבה: תנוחת התחלה"
+        },
+        {
+          "file": "seated-leg-extension-2.svg",
+          "alt": "פשיטת ברכיים בישיבה: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "seated-leg-curl",
+    "name": {
+      "he": "כפיפת ברכיים בישיבה",
+      "en": "Seated leg curl"
+    },
+    "cues": ["כופף ברכיים נגד ההתנגדות."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "seated-leg-curl-1.svg",
+          "alt": "כפיפת ברכיים בישיבה: תנוחת התחלה"
+        },
+        {
+          "file": "seated-leg-curl-2.svg",
+          "alt": "כפיפת ברכיים בישיבה: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "hip-adduction-machine",
+    "name": {
+      "he": "קירוב ירכיים במכונה",
+      "en": "Hip adduction machine"
+    },
+    "cues": ["קרב ירכיים למרכז."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "hip-adduction-machine-1.gif",
+          "alt": "קירוב ירכיים במכונה: תנוחת התחלה"
+        },
+        {
+          "file": "hip-adduction-machine-2.gif",
+          "alt": "קירוב ירכיים במכונה: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "hip-abduction-machine",
+    "name": {
+      "he": "הרחקת ירכיים במכונה",
+      "en": "Hip abduction machine"
+    },
+    "cues": ["פתח ירכיים החוצה."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "hip-abduction-machine-1.gif",
+          "alt": "הרחקת ירכיים במכונה: תנוחת התחלה"
+        },
+        {
+          "file": "hip-abduction-machine-2.gif",
+          "alt": "הרחקת ירכיים במכונה: תנוחת סיום"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "standing-calf-raise",
+    "name": {
+      "he": "הרמת עקבים",
+      "en": "Standing calf raise"
+    },
+    "cues": ["עלה על קצות האצבעות בשליטה."],
+    "load": {
+      "mode": "bodyweight-or-external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "standing-calf-raise-1.svg",
+          "alt": "הרמת עקבים: תנוחת התחלה"
+        },
+        {
+          "file": "standing-calf-raise-2.svg",
+          "alt": "הרמת עקבים: תנוחת סיום"
+        }
+      ],
+      "caveat": "באיור: ביצוע במכונה. תנועת העקבים זהה גם עם משקולות או ללא משקל."
+    }
+  },
+  {
+    "id": "forearm-plank",
+    "name": {
+      "he": "פלאנק",
+      "en": "Forearm plank"
+    },
+    "cues": ["שמור גוף בקו ישר."],
+    "load": {
+      "mode": "bodyweight",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "forearm-plank-1.svg",
+          "alt": "פלאנק על האמות, הגוף בקו ישר"
+        }
+      ],
+      "caveat": null
+    }
+  },
+  {
+    "id": "dumbbell-romanian-deadlift",
+    "name": {
+      "he": "דדליפט רומני עם משקולות",
+      "en": "Dumbbell Romanian deadlift"
+    },
+    "cues": ["דחוף אגן לאחור, ברכיים מעט כפופות, גב ניטרלי ומשקולות קרובות לרגליים."],
+    "load": {
+      "mode": "external",
+      "comparable": true
+    },
+    "media": {
+      "frames": [
+        {
+          "file": "dumbbell-romanian-deadlift-1.svg",
+          "alt": "דדליפט רומני: תנוחת התחלה"
+        },
+        {
+          "file": "dumbbell-romanian-deadlift-2.svg",
+          "alt": "דדליפט רומני: תנוחת סיום"
+        }
+      ],
+      "caveat": "באיור: ביצוע עם מוט. בתוכנית מחזיקים משקולת בכל יד, קרוב לרגליים."
+    }
+  }
+]
