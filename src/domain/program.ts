@@ -64,9 +64,11 @@ const decodeWorkoutDay = refine(
     /** Single-letter label shown to the user, e.g. `A`. */
     label: string({ maxLength: 3 }),
     title: string({ maxLength: 100 }),
-    focus: string({ maxLength: 200 }),
+    /** What the day trains, in a few words. May be empty in a personal program. */
+    focus: string({ maxLength: 200, allowEmpty: true }),
     guidance: array(string({ maxLength: 500 })),
-    groups: array(decodeExerciseGroup, { minLength: 1 }),
+    /** Empty only while a personal program is being edited: `createProgram` and revisions reject it. */
+    groups: array(decodeExerciseGroup),
   }),
   (day) => {
     const slots = day.groups.flatMap((group) => group.exercises.map((exercise) => exercise.slotId));
@@ -78,7 +80,7 @@ const decodeWorkoutDay = refine(
   },
 );
 
-const decodeWorkoutProgram = object({
+export const decodeWorkoutProgram = object({
   schemaVersion: literal(PROGRAM_SCHEMA_VERSION),
   id: decodeSlug,
   /** Increase whenever the content of the program changes. Stored with every workout. */
@@ -100,6 +102,9 @@ export type WorkoutProgram = Infer<typeof decodeWorkoutProgram>;
 export function createProgram(source: unknown, catalog: ExerciseCatalog): WorkoutProgram {
   const program = decodeWorkoutProgram(source, 'program');
   for (const day of program.days) {
+    if (day.groups.length === 0) {
+      throw new DecodeError(`program.${day.id}`, 'has no exercises');
+    }
     for (const { slotId, exerciseId } of day.groups.flatMap((group) => group.exercises)) {
       if (!catalog.has(exerciseId)) {
         throw new DecodeError(

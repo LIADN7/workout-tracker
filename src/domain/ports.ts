@@ -1,8 +1,16 @@
+import type { ProgramRevision } from './programRevision.ts';
+import type { RevisionState } from './programLineage.ts';
 import type { ActiveWorkout, WorkoutSession } from './session.ts';
+import type { WorkoutPlan } from './workoutPlan.ts';
 
 // Interfaces between the application and its storage. Implementations live in `src/data`.
 
-export type StoredDraft = { workout: ActiveWorkout; revision: number };
+export type StoredDraft = {
+  workout: ActiveWorkout;
+  revision: number;
+  /** What the workout needs from its program. `null` for a draft stored before plans existed. */
+  plan: WorkoutPlan | null;
+};
 
 export type StoredSessions = {
   sessions: WorkoutSession[];
@@ -42,8 +50,8 @@ export type RestoreOutcome = {
 export interface WorkoutStore {
   loadDraft(): Promise<StoredDraft | null>;
   /** Fails with `StaleDraftError` when another draft already exists. */
-  createDraft(workout: ActiveWorkout): Promise<StoredDraft>;
-  /** Saves over the given revision and returns the new one. */
+  createDraft(workout: ActiveWorkout, plan: WorkoutPlan): Promise<StoredDraft>;
+  /** Saves over the given revision and returns the new one. The plan of the draft is kept. */
   saveDraft(workout: ActiveWorkout, revision: number): Promise<number>;
   /**
    * Removes the draft of this workout, or with `null` a draft that cannot be read. Fails with
@@ -67,4 +75,47 @@ export interface WorkoutStore {
 export interface PreferenceStore {
   read(key: string): Promise<unknown>;
   write(key: string, value: unknown): Promise<void>;
+}
+
+export type ProgramSnapshot = {
+  /** Every personal program revision on this device, with what is known about it. */
+  revisions: RevisionState[];
+  /** Records that failed validation. They are kept in storage and reported, never deleted. */
+  unreadable: number;
+};
+
+/**
+ * The program is not in the state the caller based its change on: another tab saved a revision, or
+ * synchronization adopted one. The caller must reload instead of forking the program.
+ */
+export class StaleProgramError extends Error {
+  constructor() {
+    super('The stored program changed elsewhere.');
+    this.name = 'StaleProgramError';
+  }
+}
+
+/** Keeping device-only work that lost against the repository as new programs. */
+export type KeepLocalWork = {
+  programId: string;
+  /** The revisions that are set aside. They must be exactly the program's conflicted work. */
+  setAside: readonly string[];
+  /** First revisions of the new programs, one per branch. */
+  copies: readonly ProgramRevision[];
+};
+
+export interface ProgramStore {
+  load(): Promise<ProgramSnapshot>;
+  /**
+   * Stores a revision and queues it for synchronization in one transaction. It must continue the
+   * program's current head (or be revision 1 of a new program); otherwise `StaleProgramError`.
+   * Repeating the call with the same revision changes nothing.
+   */
+  append(revision: ProgramRevision): Promise<void>;
+  /**
+   * Stores the copies as new programs and sets the conflicted revisions aside, atomically. Nothing
+   * is deleted: the set-aside revisions stay readable. `StaleProgramError` if the conflicted work
+   * is no longer what the caller saw.
+   */
+  keepLocalWork(request: KeepLocalWork): Promise<void>;
 }

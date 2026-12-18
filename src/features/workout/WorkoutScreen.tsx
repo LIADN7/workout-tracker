@@ -4,11 +4,11 @@ import { AppShell } from '../../components/AppShell.tsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog.tsx';
 import { workoutProgress } from '../../domain/activeWorkout.ts';
 import { StaleDraftError } from '../../domain/ports.ts';
-import { findDay, type ExerciseGroup } from '../../domain/program.ts';
 import type { ActiveWorkout } from '../../domain/session.ts';
+import type { WorkoutPlan } from '../../domain/workoutPlan.ts';
 import { navigate, routeHref } from '../../navigation/router.ts';
 import { BottomNav } from '../shared/BottomNav.tsx';
-import { formatProgress, GROUP_LABEL } from '../shared/format.ts';
+import { accentOf, formatProgress, GROUP_LABEL } from '../shared/format.ts';
 import { useObservable, useServices } from '../shared/services.ts';
 import { WorkoutStorageNotice } from '../shared/WorkoutStorageNotice.tsx';
 import { ExerciseCard } from './ExerciseCard.tsx';
@@ -27,7 +27,7 @@ export function WorkoutScreen() {
         {state.status === 'none' && (
           <div className="empty">
             <h2>אין אימון פעיל</h2>
-            <p>בחר אימון A, B או C כדי להתחיל.</p>
+            <p>בחר אימון כדי להתחיל.</p>
             <a className="button button--primary" href={HOME.href}>
               בחירת אימון
             </a>
@@ -36,7 +36,7 @@ export function WorkoutScreen() {
       </AppShell>
     );
   }
-  return <ActiveWorkoutView workout={state.workout} save={state.save} />;
+  return <ActiveWorkoutView workout={state.workout} plan={state.plan} save={state.save} />;
 }
 
 /** Shown only once storage confirms it; a save that takes a moment shows its progress. */
@@ -46,12 +46,16 @@ const SAVE_TEXT: Record<SaveStatus, string> = {
   failed: 'לא נשמר',
 };
 
-function ActiveWorkoutView(props: { workout: ActiveWorkout; save: SaveStatus }) {
-  const { workout, save } = props;
-  const { program, workout: workoutService } = useServices();
+function ActiveWorkoutView(props: {
+  workout: ActiveWorkout;
+  plan: WorkoutPlan | null;
+  save: SaveStatus;
+}) {
+  const { workout, plan, save } = props;
+  const { workout: workoutService } = useServices();
   const [dialog, setDialog] = useState<'finish' | 'discard' | null>(null);
   const progress = workoutProgress(workout);
-  const day = program.id === workout.program.id ? findDay(program, workout.day.id) : null;
+  const accent = accentOf(workout.day.label);
 
   // Leaving waits for the last change to be stored. If it cannot be, the screen stays, with its
   // error, so that the change is not silently left behind.
@@ -68,7 +72,7 @@ function ActiveWorkoutView(props: { workout: ActiveWorkout; save: SaveStatus }) 
       title={`אימון ${workout.day.label} · ${workout.day.title}`}
       back={{ ...HOME, onClick: leave }}
       headerExtra={
-        <div className="header-progress" data-day={workout.day.id}>
+        <div className="header-progress" data-day={accent}>
           <progress
             max={progress.requiredTotal}
             value={progress.requiredDone}
@@ -85,7 +89,7 @@ function ActiveWorkoutView(props: { workout: ActiveWorkout; save: SaveStatus }) 
       }
       bottom={<TimerDock />}
     >
-      <div className="workout" data-day={workout.day.id}>
+      <div className="workout" data-day={accent}>
         {save === 'failed' && (
           <div className="notice notice--error" role="alert">
             <strong>השינוי האחרון לא נשמר במכשיר.</strong> אל תסגור את הדף. נסה לסמן שוב, ואם זה
@@ -93,7 +97,8 @@ function ActiveWorkoutView(props: { workout: ActiveWorkout; save: SaveStatus }) 
           </div>
         )}
         {workout.groups.map((group, index) => {
-          const planned = day?.groups.find((candidate) => candidate.id === group.id);
+          // Everything the workout needs from its program comes from the copy made at the start.
+          const planned = plan?.groups.find((candidate) => candidate.id === group.id);
           return (
             <section
               key={group.id}
@@ -104,12 +109,14 @@ function ActiveWorkoutView(props: { workout: ActiveWorkout; save: SaveStatus }) 
               <h2 className="group-label" id={`group-${group.id}`}>
                 {index + 1} · {GROUP_LABEL[group.kind]}
               </h2>
-              {planned && <RestHint group={planned} />}
+              {planned?.rest && <RestHint rest={planned.rest} count={group.exercises.length} />}
               {group.exercises.map((exercise) => (
                 <ExerciseCard
                   key={exercise.slotId}
                   exercise={exercise}
-                  planned={planned?.exercises.find((item) => item.slotId === exercise.slotId)}
+                  notes={
+                    planned?.exercises.find((item) => item.slotId === exercise.slotId)?.notes ?? []
+                  }
                 />
               ))}
             </section>
@@ -139,12 +146,17 @@ function ActiveWorkoutView(props: { workout: ActiveWorkout; save: SaveStatus }) 
   );
 }
 
-function RestHint({ group }: { group: ExerciseGroup }) {
-  if (!group.rest) return null;
-  const { minSeconds, maxSeconds } = group.rest;
+function RestHint({
+  rest,
+  count,
+}: {
+  rest: { minSeconds: number; maxSeconds: number };
+  count: number;
+}) {
   return (
     <p className="workout-group__rest">
-      שני התרגילים ברצף, ואז מנוחה של {`⁦${minSeconds}–${maxSeconds}⁩`} שניות
+      {count === 2 ? 'שני התרגילים ברצף' : 'התרגילים ברצף'}, ואז מנוחה של{' '}
+      {`⁦${rest.minSeconds}–${rest.maxSeconds}⁩`} שניות
     </p>
   );
 }

@@ -16,11 +16,27 @@ import {
   type WorkoutSession,
 } from '../../domain/session.ts';
 import type { OutboxEntry } from '../../domain/sync.ts';
+import { decodeWorkoutPlan, type WorkoutPlan } from '../../domain/workoutPlan.ts';
 import { requestResult, type LocalDatabase, type StoreName } from './database.ts';
 
 const ACTIVE_SLOT = 'active';
 
-type DraftRecord = { slot: string; revision: number; workout: ActiveWorkout };
+type DraftRecord = {
+  slot: string;
+  revision: number;
+  workout: ActiveWorkout;
+  /** Absent in drafts of earlier versions. */
+  plan: WorkoutPlan | null;
+};
+
+/** A plan that cannot be read only loses the program's hints, never the workout itself. */
+function decodePlan(value: unknown): WorkoutPlan | null {
+  try {
+    return value === undefined || value === null ? null : decodeWorkoutPlan(value);
+  } catch {
+    return null;
+  }
+}
 
 /** Reads only the identity of a stored draft; the workout itself may be unreadable. */
 function identify(record: unknown): { id: unknown; revision: unknown } | null {
@@ -33,11 +49,20 @@ function decodeDraft(record: unknown): StoredDraft {
   const revision = identify(record)?.revision;
   try {
     if (!isRecord(record) || typeof revision !== 'number') throw new UnreadableDraftError();
-    return { workout: decodeActiveWorkout(record['workout']), revision };
+    return {
+      workout: decodeActiveWorkout(record['workout']),
+      revision,
+      plan: decodePlan(record['plan']),
+    };
   } catch {
     throw new UnreadableDraftError();
   }
 }
+
+const decodeDraftRecord = (record: DraftRecord): DraftRecord => ({
+  ...record,
+  plan: record.plan === null ? null : decodeWorkoutPlan(record.plan),
+});
 
 /** Whether `record` is the draft that the user agreed to delete. */
 function isDiscardable(record: unknown, workoutId: string | null): boolean {
@@ -61,21 +86,24 @@ export class IndexedDbWorkoutStore implements WorkoutStore {
     return record === undefined ? null : decodeDraft(record);
   }
 
-  createDraft(workout: ActiveWorkout): Promise<StoredDraft> {
+  createDraft(workout: ActiveWorkout, plan: WorkoutPlan): Promise<StoredDraft> {
     return this.database.transaction(['drafts'], 'readwrite', async (store) => {
       const existing = await requestResult<unknown>(store('drafts').get(ACTIVE_SLOT));
       if (existing !== undefined) throw new StaleDraftError();
-      const record: DraftRecord = { slot: ACTIVE_SLOT, revision: 1, workout };
-      await requestResult(store('drafts').add(record));
-      return { workout, revision: record.revision };
+      const record: DraftRecord = { slot: ACTIVE_SLOT, revision: 1, workout, plan };
+      await requestResult(store('drafts').add(decodeDraftRecord(record)));
+      return { workout, revision: record.revision, plan };
     });
   }
 
   saveDraft(workout: ActiveWorkout, revision: number): Promise<number> {
     return this.database.transaction(['drafts'], 'readwrite', async (store) => {
-      const current = identify(await requestResult<unknown>(store('drafts').get(ACTIVE_SLOT)));
+      const stored = await requestResult<unknown>(store('drafts').get(ACTIVE_SLOT));
+      const current = identify(stored);
       if (current?.id !== workout.id || current.revision !== revision) throw new StaleDraftError();
-      const record: DraftRecord = { slot: ACTIVE_SLOT, revision: revision + 1, workout };
+      // Only the workout changes while it runs; the plan it started with stays as it was.
+      const plan = isRecord(stored) ? decodePlan(stored['plan']) : null;
+      const record: DraftRecord = { slot: ACTIVE_SLOT, revision: revision + 1, workout, plan };
       await requestResult(store('drafts').put(record));
       return record.revision;
     });

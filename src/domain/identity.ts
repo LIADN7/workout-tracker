@@ -16,6 +16,18 @@ export function createId(): string {
   ].join('-');
 }
 
+/**
+ * Short random identifier such as `s-3fa9c2e1`: the prefix names what it identifies. Lower-case
+ * hexadecimal, so it is a valid slug. Collisions are only possible within one program, where ids
+ * are checked for uniqueness anyway; the longer form is used for whole programs.
+ */
+export function createShortId(prefix: string, bytes = 4): string {
+  const hex = [...crypto.getRandomValues(new Uint8Array(bytes))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  return `${prefix}-${hex}`;
+}
+
 /** Calendar date (`YYYY-MM-DD`) of an instant in the given IANA time zone. */
 export function localDateOf(epochMs: number, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-US', {

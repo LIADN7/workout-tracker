@@ -6,7 +6,7 @@ import { IndexedDbWorkoutStore } from '../data/local/indexedDbWorkoutStore.ts';
 import { FakeGitHub, TEST_TOKEN } from '../test/fakeGitHub.ts';
 import { holdWrites } from '../test/heldWrites.ts';
 import { createTestServices, uniqueDatabaseName } from '../test/services.ts';
-import { buildDraft, buildSession, START, testId } from '../test/workouts.ts';
+import { buildDraft, buildPlan, buildSession, START, testId } from '../test/workouts.ts';
 import { serializeSession, sessionPath } from '../domain/session.ts';
 import { App } from './App.tsx';
 
@@ -31,7 +31,7 @@ async function withHistory(...sessions: ReturnType<typeof buildSession>[]) {
   const databaseName = uniqueDatabaseName();
   const store = new IndexedDbWorkoutStore(new LocalDatabase(databaseName));
   for (const session of sessions) {
-    await store.createDraft(buildDraft({ id: session.id }));
+    await store.createDraft(buildDraft({ id: session.id }), buildPlan());
     await store.completeDraft(session, 1);
   }
   return databaseName;

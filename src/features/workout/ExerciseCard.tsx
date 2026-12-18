@@ -8,7 +8,6 @@ import {
   toggleSet,
 } from '../../domain/activeWorkout.ts';
 import { performancesOf, recordedWeight } from '../../domain/performance.ts';
-import type { PlannedExercise } from '../../domain/program.ts';
 import type { DraftExercise, SetPerformance } from '../../domain/session.ts';
 import { ExerciseGuide } from '../shared/ExerciseGuide.tsx';
 import {
@@ -24,11 +23,11 @@ import { WeightField } from './WeightField.tsx';
 
 type ExerciseCardProps = {
   exercise: DraftExercise;
-  /** Program notes for this slot; undefined if the program changed since the workout started. */
-  planned: PlannedExercise | undefined;
+  /** The program's notes for this slot, as copied when the workout started. */
+  notes: readonly string[];
 };
 
-export function ExerciseCard({ exercise, planned }: ExerciseCardProps) {
+export function ExerciseCard({ exercise, notes }: ExerciseCardProps) {
   const { catalog, workout, timer } = useServices();
   const [panel, setPanel] = useState<'guide' | 'details' | null>(null);
   const panelId = useId();
@@ -135,7 +134,7 @@ export function ExerciseCard({ exercise, planned }: ExerciseCardProps) {
       </div>
 
       <div id={panelId} hidden={panel === null}>
-        {panel === 'guide' && <ExerciseGuide exercise={definition} notes={planned?.notes ?? []} />}
+        {panel === 'guide' && <ExerciseGuide exercise={definition} notes={notes} />}
         {panel === 'details' && (
           <SetDetails
             exercise={exercise}

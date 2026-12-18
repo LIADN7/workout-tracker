@@ -1,3 +1,4 @@
+import type { ActiveProgram } from '../application/programService.ts';
 import { abcProgram, exerciseCatalog } from '../content/library.ts';
 import {
   completeWorkout,
@@ -8,12 +9,27 @@ import {
 } from '../domain/activeWorkout.ts';
 import type { Weight } from '../domain/common.ts';
 import { findDay } from '../domain/program.ts';
+import { planOf, type WorkoutPlan } from '../domain/workoutPlan.ts';
 import type { ActiveWorkout, WorkoutSession } from '../domain/session.ts';
 
 // Synthetic workouts for tests. They never represent real training data.
 
 export const testId = (n: number): string =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+/** The built-in ABC program as the active program, which is what a new installation uses. */
+export const ABC_ACTIVE: ActiveProgram = {
+  program: abcProgram,
+  revisionId: null,
+  source: 'template',
+};
+
+/** The plan that starting day `day` of ABC stores with its draft. */
+export function buildPlan(day = 'a'): WorkoutPlan {
+  const found = findDay(abcProgram, day);
+  if (!found) throw new Error('Unknown test day.');
+  return planOf(found, null);
+}
 
 export const START = Date.parse('2026-03-10T16:00:00.000Z');
 const MINUTE = 60_000;

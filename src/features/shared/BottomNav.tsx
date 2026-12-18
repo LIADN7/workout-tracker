@@ -3,10 +3,11 @@ import { routeHref, type Route } from '../../navigation/router.ts';
 import { formatProgress } from './format.ts';
 import { useObservable, useServices } from './services.ts';
 
-type Tab = 'home' | 'history' | 'progress' | 'settings';
+type Tab = 'home' | 'programs' | 'history' | 'progress' | 'settings';
 
 const TABS: { tab: Tab; label: string; icon: IconName; route: Route }[] = [
   { tab: 'home', label: 'אימונים', icon: 'dumbbell', route: { screen: 'home' } },
+  { tab: 'programs', label: 'תוכניות', icon: 'list', route: { screen: 'programs' } },
   { tab: 'history', label: 'היסטוריה', icon: 'history', route: { screen: 'history' } },
   { tab: 'progress', label: 'התקדמות', icon: 'trend', route: { screen: 'progress' } },
   { tab: 'settings', label: 'הגדרות', icon: 'settings', route: { screen: 'settings' } },

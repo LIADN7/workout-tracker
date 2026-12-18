@@ -5,12 +5,14 @@ import { ExerciseDetailScreen } from '../features/exercises/ExerciseDetailScreen
 import { ExerciseLibraryScreen } from '../features/exercises/ExerciseLibraryScreen.tsx';
 import { DayScreen } from '../features/home/DayScreen.tsx';
 import { HomeScreen } from '../features/home/HomeScreen.tsx';
+import { ProgramScreen } from '../features/programs/ProgramScreen.tsx';
+import { ProgramsScreen } from '../features/programs/ProgramsScreen.tsx';
 import { HistoryScreen } from '../features/history/HistoryScreen.tsx';
 import { ProgressScreen } from '../features/history/ProgressScreen.tsx';
 import { SessionScreen } from '../features/history/SessionScreen.tsx';
 import { SettingsScreen } from '../features/settings/SettingsScreen.tsx';
 import { BottomNav } from '../features/shared/BottomNav.tsx';
-import { ServicesContext, type Services } from '../features/shared/services.ts';
+import { ServicesContext, useActiveProgram, type Services } from '../features/shared/services.ts';
 import { WorkoutScreen } from '../features/workout/WorkoutScreen.tsx';
 import { findDay } from '../domain/program.ts';
 import { parseRoute, routeHref, useHash, type Route } from '../navigation/router.ts';
@@ -31,7 +33,7 @@ export function App({ services }: { services: Services }) {
   return (
     <ServicesContext value={services}>
       <ErrorBoundary key={hash} fallback={<BrokenScreen />}>
-        <Screen route={parseRoute(hash)} program={services.program} catalog={services.catalog} />
+        <Screen route={parseRoute(hash)} catalog={services.catalog} />
       </ErrorBoundary>
     </ServicesContext>
   );
@@ -51,9 +53,10 @@ function BrokenScreen() {
   );
 }
 
-type ScreenProps = { route: Route; program: Services['program']; catalog: Services['catalog'] };
+type ScreenProps = { route: Route; catalog: Services['catalog'] };
 
-function Screen({ route, program, catalog }: ScreenProps) {
+function Screen({ route, catalog }: ScreenProps) {
+  const { program } = useActiveProgram();
   switch (route.screen) {
     case 'day': {
       const day = findDay(program, route.dayId);
@@ -75,10 +78,13 @@ function Screen({ route, program, catalog }: ScreenProps) {
       const exercise = catalog.get(route.exerciseId);
       return exercise ? <ExerciseDetailScreen exercise={exercise} /> : <ExerciseLibraryScreen />;
     }
-    // Program screens arrive in Batch 6.2.
     case 'programs':
+      return <ProgramsScreen />;
     case 'program':
+      return <ProgramScreen programId={route.programId} />;
+    // The editor arrives in Batch 6.3; until then the program is shown read-only.
     case 'program-edit':
+      return <ProgramScreen programId={route.programId} />;
     case 'home':
       return <HomeScreen />;
   }
